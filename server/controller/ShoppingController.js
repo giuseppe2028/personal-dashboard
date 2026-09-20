@@ -1,6 +1,7 @@
 import Ingredient from "../model/Ingredient.js";
 import Meal from "../model/Meal.js";
 import Shopping from "../model/Shopping.js";
+import { NotFoundError } from "../errors/ServerError.js";
 
 export const getAllIngredients = async (filters) => {
     try {   
@@ -25,6 +26,19 @@ export const getAllMeals = async (filters) => {
     }
 }; 
 
+export const getSingleMeal = async (id) => {
+    try {   
+        // Logic to get a single meal from the database
+        const meal = await Meal.findOne({ where: { id }});
+        if (!meal) {
+            throw new NotFoundError(`Meal with id ${id} not found`);
+        }
+        return meal;
+    } catch (error) {
+        console.error("Error fetching meals:", error);
+        throw error;
+    }
+}; 
 
 export const insertMeal = async (mealData) => {
     try {   
