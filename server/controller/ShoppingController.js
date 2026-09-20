@@ -2,7 +2,7 @@ import Ingredient from "../model/Ingredient.js";
 import Meal from "../model/Meal.js";
 import Shopping from "../model/Shopping.js";
 import { NotFoundError } from "../errors/ServerError.js";
-
+import { interactionWithGemini } from "../external/geminiConnector.js";
 export const getAllIngredients = async (filters) => {
     try {   
         // Logic to get all ingredients from the database
@@ -44,7 +44,18 @@ export const insertMeal = async (mealData) => {
     try {   
         // Logic to insert a new meal into the database
         console.log("Inserting meal:", mealData);
-        interaction();
+        const ingredients = mealData.ingredients;
+        let ingredientsFromDatabase;
+        if(ingredients && ingredients.size != 0 ){
+            //search the ingredients: 
+            ingredientsFromDatabase = Ingredient.findAll({where: {
+                name: {
+                    in: ingredients
+                }
+            } })
+        }
+        //interaction with gemini
+       interactionWithGemini();
     }
     catch (error) {
         console.error("Error inserting meal:", error);

@@ -57,3 +57,9 @@ shopping-list:
 ---
 
 Al posto di avere un chronejob, ristro l'entrata della lista della spesa, ed elimino quelli della settimana
+---
+
+Pasto: 
+nome
+descrizione
+lista ingredienti
