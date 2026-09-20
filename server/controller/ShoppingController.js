@@ -1,0 +1,108 @@
+import Ingredient from "../model/Ingredient.js";
+import Meal from "../model/Meal.js";
+import Shopping from "../model/Shopping.js";
+
+export const getAllIngredients = async (filters) => {
+    try {   
+        // Logic to get all ingredients from the database
+        const ingredients = await Ingredient.findAll({ where: filters });
+        return ingredients;
+    } catch (error) {
+        console.error("Error fetching ingredients:", error);
+        throw error;
+    }
+};
+
+
+export const getAllMeals = async (filters) => {
+    try {   
+        // Logic to get all meals from the database
+        const meals = await Meal.findAll({ where: filters });
+        return meals;
+    } catch (error) {
+        console.error("Error fetching meals:", error);
+        throw error;
+    }
+}; 
+
+
+export const insertMeal = async (mealData) => {
+    try {   
+        // Logic to insert a new meal into the database
+        console.log("Inserting meal:", mealData);
+        interaction();
+    }
+    catch (error) {
+        console.error("Error inserting meal:", error);
+        throw error;
+    }
+}; 
+
+
+export const insertIngredient = async (ingredientData) => {
+    try {   
+        // Logic to insert a new ingredient into the database
+    }
+    catch (error) {
+        console.error("Error inserting ingredient:", error);
+        throw error;
+    }
+};
+
+
+export const updateMeal = async (mealId, mealData) => {
+    try {   
+        // Logic to update an existing meal in the database
+    }
+    catch (error) {
+        console.error("Error updating meal:", error);
+        throw error;
+    }
+};
+
+export const updateIngredient = async (ingredientId, ingredientData) => {
+    try {   
+        // Logic to update an existing ingredient in the database
+    }
+    catch (error) {
+        console.error("Error updating ingredient:", error);
+        throw error;
+    }     
+}; 
+
+
+export const deleteMeal = async (mealId) => {
+    try {   
+        // Logic to delete a meal from the database
+    }
+    catch (error) {
+        console.error("Error deleting meal:", error);
+        throw error;
+    }
+};
+
+export const deleteIngredient = async (ingredientId) => {
+    try {   
+        // Logic to delete an ingredient from the database
+    }
+    catch (error) {
+        console.error("Error deleting ingredient:", error);
+        throw error;
+    }
+};
+
+
+
+export const getShoppingList = async () => {
+    try {   
+        // Logic to get the shopping list
+        const shoppingList = await Shopping.findAll();
+        return shoppingList;
+    }
+    catch (error) {
+        console.error("Error fetching shopping list:", error);
+        throw error;
+    }
+};
+
+
