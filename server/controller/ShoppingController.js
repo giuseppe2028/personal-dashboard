@@ -2,7 +2,7 @@ import Ingredient from "../model/Ingredient.js";
 import Meal from "../model/Meal.js";
 import Shopping from "../model/Shopping.js";
 import { NotFoundError } from "../errors/ServerError.js";
-import { interactionWithGemini } from "../external/geminiConnector.js";
+import { interactWithGemini } from "../external/ShoppingGeminiService.js";
 export const getAllIngredients = async (filters) => {
     try {   
         // Logic to get all ingredients from the database
@@ -46,6 +46,7 @@ export const insertMeal = async (mealData) => {
         console.log("Inserting meal:", mealData);
         const ingredients = mealData.ingredients;
         let ingredientsFromDatabase;
+        let ingredientsNotInDatabase;
         if(ingredients && ingredients.size != 0 ){
             //search the ingredients: 
             ingredientsFromDatabase = Ingredient.findAll({where: {
@@ -53,9 +54,14 @@ export const insertMeal = async (mealData) => {
                     in: ingredients
                 }
             } })
+            ingredientsNotInDatabase = mealData.ingredients.filter((r)=> !ingredientsFromDatabase.includes(r.name));
+            console.log(ingredientsNotInDatabase);
         }
+        console.log("ingredeints:"+ingredientsFromDatabase);
+         
         //interaction with gemini
-       interactionWithGemini();
+       const messageFromGemini = interactWithGemini(messageMealConstructor(mealData.name,mealData.description,ingredientsNotInDatabase,mealData.ingredients))
+        saveMeal()
     }
     catch (error) {
         console.error("Error inserting meal:", error);
@@ -131,3 +137,37 @@ export const getShoppingList = async () => {
 };
 
 
+const saveMeal = async (mealToInsert)=>{
+    const mealInserted = await Meal.create({
+        name: mealToInsert.name,
+        description: mealToInsert.description,
+        kcal: mealToInsert.kcal,
+        protein: mealToInsert.protein,
+        fat: mealToInsert.fat,
+        carbs: mealToInsert.carbs,
+        preparation: mealToInsert.preparation,
+        cookingTime: mealToInsert.cookingTime
+    }); 
+    return mealInserted; 
+}
+
+const saveNewIngredients = async (ingredientsToInsert)=>{
+    const ingredientsToInsert = ingredientsToInsert.map((r)=>{
+        return {
+            name: r.name,
+            kcal: r.kcal,
+            protein: r.protein,
+            fat: r.fat,
+            carbs: r.carbs
+        }; 
+    })
+    console.log("ingredientsToInsert");
+    console.log(ingredientsToInsert);
+    const ingredientInserted = Ingredient.bulkCreate(ingredientsToInsert);
+}
+
+const saveMealIngredientRelation = ()=>{
+
+}
+
+const messageMealConstructor = (name,description,ingredientsInDatabase, ingredients) => "{\"name\""+name+ ",\"description\""+ description+ ",\"ingredientsInDatabase\""+ ingredientsInDatabase + + ",\"ingredients\""+ ingredients +"}";
