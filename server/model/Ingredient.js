@@ -1,36 +1,81 @@
-import { DataTypes} from 'sequelize';
-import {sequelize} from '../db/dbConfig.js';
+/**
+ * @fileoverview Ingredient Sequelize Model definition.
+ * @module model/Ingredient
+ */
 
-const Ingredient = sequelize.define('Ingredient', {
+import { DataTypes, Model } from "sequelize";
+import { sequelize } from "../db/dbConfig.js";
+
+/**
+ * @typedef {Object} IngredientAttributes
+ * @property {number} [id] - Primary key, auto-incremented.
+ * @property {string} name - Name of the ingredient.
+ * @property {number} kcal - Calories per unit/serving.
+ * @property {number} protein - Protein content in grams.
+ * @property {number} fat - Fat content in grams.
+ * @property {number} carbs - Carbohydrates content in grams.
+ */
+
+/**
+ * Ingredient Model Class representing individual food ingredients.
+ * @extends {Model<IngredientAttributes>}
+ */
+class Ingredient extends Model {}
+
+Ingredient.init(
+  {
     id: {
-        type: DataTypes.INTEGER,
-        autoIncrement: true,
-        primaryKey: true
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
     },
-  name: {
-    type: DataTypes.STRING,
-    allowNull: false
+    name: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      unique: true,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    kcal: {
+      type: DataTypes.FLOAT,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0,
+      },
+    },
+    protein: {
+      type: DataTypes.FLOAT,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0,
+      },
+    },
+    fat: {
+      type: DataTypes.FLOAT,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0,
+      },
+    },
+    carbs: {
+      type: DataTypes.FLOAT,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0,
+      },
+    },
   },
-  kcal: {
-    type: DataTypes.FLOAT,
-    allowNull: false
-  },
-  protein: {
-    type: DataTypes.FLOAT,
-    allowNull: false
-  },
-  fat: {
-    type: DataTypes.FLOAT,
-    allowNull: false
-  },
-  carbs: {
-    type: DataTypes.FLOAT,
-    allowNull: false
+  {
+    sequelize,
+    modelName: "Ingredient",
+    tableName: "Ingredients",
+    timestamps: false,
   }
-}, {
-  timestamps: false
-});
-
-
+);
 
 export default Ingredient;

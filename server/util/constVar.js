@@ -1,3 +1,13 @@
+/**
+ * @fileoverview System constants and LLM prompt definitions.
+ * @module util/constVar
+ */
+
+/**
+ * System prompt instructing Gemini to construct or complete a recipe
+ * and output a structured JSON response matching the expected schema.
+ * @type {string}
+ */
 export const INSERTMEALGEMINIMESSAGE = `
 Sei un assistente che gestisce ricette e pasti.
 

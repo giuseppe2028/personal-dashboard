@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Avvia server",
+            "program": "${workspaceFolder}/server/server.js",
+            "cwd": "${workspaceFolder}/server",
+            "skipFiles": [
+                "<node_internals>/**",
+                "${workspaceFolder}/server/node_modules/**",
+                "${workspaceFolder}/node_modules/**"
+            ],
+            "envFile": "${workspaceFolder}/server/.env"
+        }
+    ]
+}

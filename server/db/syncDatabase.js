@@ -1,8 +1,22 @@
-export const syncDatabase = async (sequelize) => {
-    try {
-        await sequelize.sync({ alter: true });
-        console.log('Database synchronized successfully.');
-    } catch (error) {
-        console.error('Error synchronizing database:', error);
-    }
+/**
+ * @fileoverview Database schema synchronization utility.
+ * @module db/syncDatabase
+ */
+
+import { logger } from "../util/Logger.js";
+
+/**
+ * Synchronizes the Sequelize models with the SQLite database schema.
+ *
+ * @param {import("sequelize").Sequelize} sequelizeInstance - Active Sequelize instance.
+ * @returns {Promise<void>}
+ */
+export const syncDatabase = async (sequelizeInstance) => {
+  try {
+    await sequelizeInstance.sync({ alter: true });
+    logger.info("Database synchronized successfully.");
+  } catch (error) {
+    logger.error("Error synchronizing database schema:", { error: error.message, stack: error.stack });
+    throw error;
+  }
 };

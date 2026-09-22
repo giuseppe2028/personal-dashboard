@@ -1,19 +1,53 @@
+/**
+ * @fileoverview Express router defining endpoints for Revenue management and Excel generation.
+ * @module routes/RevenueRoutes
+ */
+
 import express from "express";
+import { body } from "express-validator";
+import { validatorRequestError } from "../errors/ErrorHandler.js";
+import {
+  getAllRevenues,
+  insertRevenue,
+  generateExcelReport,
+} from "../controller/RevenueController.js";
 
-export const router=express.Router()
+export const router = express.Router();
 
+/**
+ * GET /revenue/list
+ * Retrieves all revenues.
+ */
+router.get("/list", (req, res, next) => {
+  getAllRevenues(req.query)
+    .then((result) => res.json({ success: true, data: result }))
+    .catch((err) => next(err));
+});
 
-
-router.get("/list",
-    (req,res,next)=> res.send("allRounds")
+/**
+ * POST /revenue
+ * Records a new revenue entry.
+ */
+router.post(
+  "/",
+  body("title").isString().trim().notEmpty().withMessage("Revenue title is required"),
+  body("amount").isFloat({ min: 0 }).withMessage("Revenue amount must be a positive number"),
+  validatorRequestError,
+  (req, res, next) => {
+    insertRevenue(req.body)
+      .then((result) => res.status(201).json({ success: true, data: result }))
+      .catch((err) => next(err));
+  }
 );
 
-router.post("/",
-    (req,res,next)=> res.send("allRounds")
-);
+/**
+ * POST /revenue/excel/generate
+ * Triggers Excel report generation.
+ */
+router.post("/excel/generate", (req, res, next) => {
+  generateExcelReport(req.body)
+    .then((result) => res.json({ success: true, data: result }))
+    .catch((err) => next(err));
+});
 
-router.post("/excel/generate",
-    (req,res,next)=> res.send("allRounds")
-);
-
-export default router
+export default router;

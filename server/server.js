@@ -1,22 +1,69 @@
-import shoppingRouter from './routes/ShoppingRoutes.js'
-import revenueRouter from './routes/RevenueRoutes.js'
+/**
+ * @fileoverview Main Express server entry point.
+ * @module server
+ */
+
+import "dotenv/config";
 import express from "express";
-import { connectToDatabase } from './db/dbConfig.js';
-import 'dotenv/config';
+import cors from "cors";
+import shoppingRouter from "./routes/ShoppingRoutes.js";
+import revenueRouter from "./routes/RevenueRoutes.js";
+import { connectToDatabase } from "./db/dbConfig.js";
+import "./model/associations.js";
+import { globalErrorHandler } from "./errors/ErrorHandler.js";
+import { logger } from "./util/Logger.js";
 
-connectToDatabase();
+const app = express();
+const port = process.env.PORT || 3000;
 
-const app = express()
-const port = 3000
+// Initialize database connection and associations
+try {
+  await connectToDatabase();
+} catch (error) {
+  logger.error("Database initialization failed on startup:", { error: error.message });
+}
 
-app.use(express.json())
-app.get('/', (req, res) => {
-  res.send('Hello World!')
-})
+// Global Middlewares
+app.use(cors());
+app.use(express.json());
 
-app.use("/shopping",shoppingRouter)
-app.use("/revenue",revenueRouter)
+// Request logging middleware
+app.use((req, _res, next) => {
+  logger.info(`Incoming Request: ${req.method} ${req.originalUrl}`);
+  next();
+});
 
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
-})
+// Health check / Root route
+app.get("/", (_req, res) => {
+  res.json({
+    status: "online",
+    message: "Personal Assistant Backend API is running",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Route registration
+app.use("/shopping", shoppingRouter);
+app.use("/revenue", revenueRouter);
+
+// Global Error Handler Middleware
+app.use(globalErrorHandler);
+
+// Start HTTP Server
+const server = app.listen(port, () => {
+  logger.info(`Personal Assistant Server listening on port ${port}`);
+});
+
+// Graceful shutdown handling
+const gracefulShutdown = (signal) => {
+  logger.info(`Received ${signal}. Shutting down gracefully...`);
+  server.close(() => {
+    logger.info("HTTP server closed.");
+    process.exit(0);
+  });
+};
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+
+export default app;
