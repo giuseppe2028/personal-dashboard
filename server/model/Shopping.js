@@ -51,7 +51,7 @@ Shopping.init(
     sequelize,
     modelName: "Shopping",
     tableName: "Shoppings",
-    timestamps: false,
+    timestamps: true,
   }
 );
 

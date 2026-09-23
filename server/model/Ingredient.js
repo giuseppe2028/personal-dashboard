@@ -74,7 +74,7 @@ Ingredient.init(
     sequelize,
     modelName: "Ingredient",
     tableName: "Ingredients",
-    timestamps: false,
+    timestamps: true,
   }
 );
 
