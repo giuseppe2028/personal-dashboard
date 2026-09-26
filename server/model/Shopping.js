@@ -46,7 +46,13 @@ Shopping.init(
       allowNull: false,
       defaultValue: "pcs",
     },
+    isDefault:{
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      default: true
+    },
   },
+
   {
     sequelize,
     modelName: "Shopping",

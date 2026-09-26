@@ -76,3 +76,17 @@ export class ExternalServiceError extends AppError {
     super(message, 502);
   }
 }
+
+
+/**
+ * Generic Error
+ * @extends AppError
+ */
+export class GenericError extends AppError {
+  /**
+   * @param {string} [message="GenericError service error"] - Custom error message.
+   */
+  constructor(message = "External service error") {
+    super(message, 500);
+  }
+}

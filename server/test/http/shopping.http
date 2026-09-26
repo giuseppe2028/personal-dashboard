@@ -1,0 +1,58 @@
+### Personal Assistant API — Shopping List
+@baseUrl = http://localhost:3000
+
+###############################################
+# SHOPPING LIST — /shopping
+# (Rotte commentate in ShoppingListRoutes, da attivare quando necessario)
+# Le seguenti chiamate funzionano quando le rotte vengono de-commentate.
+###############################################
+
+### GET la lista della spesa
+# GET {{baseUrl}}/shopping/cart
+# Accept: application/json
+
+### POST — Aggiungi un elemento alla lista
+# POST {{baseUrl}}/shopping/cart
+# Content-Type: application/json
+#
+# {
+#   "name": "Pomodori",
+#   "quantity": 2,
+#   "unit": "kg"
+# }
+
+### POST — Solo nome (quantità e unità opzionali)
+# POST {{baseUrl}}/shopping/cart
+# Content-Type: application/json
+#
+# {
+#   "name": "Pasta"
+# }
+
+### POST — Senza nome (deve restituire 400)
+# POST {{baseUrl}}/shopping/cart
+# Content-Type: application/json
+#
+# {}
+
+### DELETE — Rimuovi un elemento dalla lista
+# DELETE {{baseUrl}}/shopping/cart/1
+# Accept: application/json
+
+### DELETE — ID non intero (deve restituire 400)
+# DELETE {{baseUrl}}/shopping/cart/abc
+# Accept: application/json
+
+### DELETE — ID non esistente (deve restituire 404)
+# DELETE {{baseUrl}}/shopping/cart/99999
+# Accept: application/json
+
+
+###############################################
+# NOTE
+###############################################
+# Le rotte per la lista della spesa (/shopping/cart, /shopping/list) sono
+# attualmente commentate in ShoppingListRoutes.js.
+# Per attivarle, de-commentare le rotte nel file:
+# server/routes/ShoppingListRoutes.js
+

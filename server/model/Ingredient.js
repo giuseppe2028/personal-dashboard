@@ -69,6 +69,11 @@ Ingredient.init(
         min: 0,
       },
     },
+    default:{
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    }
   },
   {
     sequelize,

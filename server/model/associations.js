@@ -21,6 +21,7 @@ Ingredient.belongsToMany(Shopping, {
   otherKey: "shoppingId",
 });
 
+
 // Many-to-Many: Meal <-> Ingredient
 Meal.belongsToMany(Ingredient, {
   through: "MealIngredient",

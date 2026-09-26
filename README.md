@@ -77,3 +77,11 @@ Quando elimini chiede un messaggio di conferma
 Feat: 
  
 Tutti quelli che segno dopo completati, la settiamana dopo devo comunque vederli non completati, e quelli aggiugni dalle ricette spariti. Mettere un pulsante per renderli default (e chiamata put al be).
+
+---
+Considera che bisogna mettere uno user context, con tutte le info dell'utente, quali: 
+- Quante volte ti alleni
+- Quanto sei alto
+- Quanto pesi
+
+Le quantità le stabilisce 

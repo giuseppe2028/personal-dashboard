@@ -6,7 +6,9 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import shoppingRouter from "./routes/ShoppingRoutes.js";
+import shoppingRouter from "./routes/ShoppingListRoutes.js";
+import mealRouter from "./routes/MealRoutes.js";
+import ingredientRouter from "./routes/IngredientRoutes.js";
 import revenueRouter from "./routes/RevenueRoutes.js";
 import { connectToDatabase } from "./db/dbConfig.js";
 import "./model/associations.js";
@@ -44,6 +46,8 @@ app.get("/", (_req, res) => {
 
 // Route registration
 app.use("/shopping", shoppingRouter);
+app.use("/meals", mealRouter);
+app.use("/ingredients", ingredientRouter);
 app.use("/revenue", revenueRouter);
 
 // Global Error Handler Middleware
