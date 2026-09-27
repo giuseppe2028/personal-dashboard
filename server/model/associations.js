@@ -7,6 +7,9 @@ import Shopping from "./Shopping.js";
 import Ingredient from "./Ingredient.js";
 import Meal from "./Meal.js";
 import { logger } from "../util/Logger.js";
+import Exspense from "./Exspense.js";
+import Conto from "./Conto.js";
+import CategoriaSpesa from "./CategoriaSpesa.js";
 
 // Many-to-Many: Shopping <-> Ingredient
 Shopping.belongsToMany(Ingredient, {
@@ -34,6 +37,19 @@ Ingredient.belongsToMany(Meal, {
   foreignKey: "ingredientId",
   otherKey: "mealId",
 });
+
+//1 Expenses is associate to 1 Conto
+//1 conto is associated to many exoenses
+Exspense.hasOne(Conto); 
+Conto.belongsTo(Exspense);
+
+
+//1 Expenses is associate to 1 CategoriaSpesa
+//1 CategoriaSpesa is associated to many exoenses
+Exspense.hasOne(CategoriaSpesa); 
+CategoriaSpesa.belongsTo(Exspense);
+
+
 
 logger.info("Database model associations successfully initialized.");
 
