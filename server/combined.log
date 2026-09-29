@@ -280,3 +280,14 @@
 {"level":"info","message":"Requesting meal generation from Gemini AI service","timestamp":"2026-09-25 09:12:38"}
 {"level":"info","message":"Gemini response parsed successfully for meal:","name":"Pasta con prosciutto","timestamp":"2026-09-25 09:12:42"}
 {"count":4,"level":"info","message":"Bulk inserting new ingredients:","timestamp":"2026-09-25 09:12:42"}
+{"level":"info","message":"Database model associations successfully initialized.","timestamp":"2026-09-29 13:34:29"}
+{"level":"info","message":"Database connection has been established successfully.","timestamp":"2026-09-29 13:34:29"}
+{"level":"info","message":"Database synchronized successfully.","timestamp":"2026-09-29 13:34:29"}
+{"level":"info","message":"Personal Assistant Server listening on port 3000","timestamp":"2026-09-29 13:34:29"}
+{"level":"info","message":"Incoming Request: GET /ingredients","timestamp":"2026-09-29 13:34:34"}
+{"level":"info","message":"Received SIGINT. Shutting down gracefully...","timestamp":"2026-09-29 13:38:10"}
+{"level":"info","message":"Database model associations successfully initialized.","timestamp":"2026-09-29 13:38:12"}
+{"level":"info","message":"Database connection has been established successfully.","timestamp":"2026-09-29 13:38:12"}
+{"level":"info","message":"Database synchronized successfully.","timestamp":"2026-09-29 13:38:12"}
+{"level":"info","message":"Personal Assistant Server listening on port 3000","timestamp":"2026-09-29 13:38:12"}
+{"level":"info","message":"Received SIGINT. Shutting down gracefully...","timestamp":"2026-09-29 13:38:13"}
