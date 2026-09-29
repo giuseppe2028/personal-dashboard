@@ -56,15 +56,15 @@ router.post(
 // // Shopping List Endpoints
 // // ==========================================
 
-// /**
-//  * GET /shopping/cart
-//  * Retrieves the shopping list.
-//  */
-// router.get("/cart", (req: Request, res: Response, next: NextFunction) => {
-//   getShoppingList()
-//     .then((result) => res.json({ success: true, data: result }))
-//     .catch((err) => next(err));
-// });
+/**
+ * GET /shopping/cart
+ * Retrieves the shopping list.
+ */
+router.get("/cart", (req: Request, res: Response, next: NextFunction) => {
+  getShoppingList()
+    .then((result) => res.json({ success: true, data: result }))
+    .catch((err) => next(err));
+});
 
 // /**
 //  * POST /shopping/cart

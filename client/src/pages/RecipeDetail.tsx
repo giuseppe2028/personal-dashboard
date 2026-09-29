@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Pencil, Repeat, ShoppingBasket, Trash2 } from "lucide-react";
+import { api } from "../api";
+import type { Meal } from "../types";
+import RecipeForm from "../components/RecipeForm";
+import { btnMain, btnSoft, Skeleton, useToast } from "../components/ui";
+
+export default function RecipeDetail() {
+  const id = Number(useParams().id); const nav = useNavigate(); const toast = useToast();
+  const [meal, setMeal] = useState<Meal | null>(null); const [edit, setEdit] = useState(false); const [sel, setSel] = useState<Set<number>>(new Set());
+  useEffect(() => { api.meal(id).then((m) => { setMeal(m); setSel(new Set(m.ingredients.map((_, i) => i))); }).catch((e) => { toast(e.message, "err"); nav("..", { relative: "path" }); }); /* eslint-disable-next-line */ }, [id]);
+  if (!meal) return <Skeleton />;
+
+  async function addToCart(asDefault: boolean) {
+    const chosen = meal!.ingredients.filter((_, i) => sel.has(i));
+    if (!chosen.length) return toast("Seleziona almeno un ingrediente", "err");
+    try {
+      for (const g of chosen) {
+        if (asDefault) { if (g.ingredientId) await api.updateIngredient(g.ingredientId, { default: true }); else await api.addIngredient({ name: g.name, default: true }); }
+        await api.addCart({ name: g.name, quantity: g.quantity, unit: g.unit, isDefault: asDefault });
+      }
+      toast(asDefault ? "Aggiunti come default" : "Aggiunti alla lista");
+    } catch (e) { toast((e as Error).message, "err"); }
+  }
+  async function del() {
+    if (!window.confirm(`Eliminare la ricetta "${meal!.name}"?`)) return;
+    try { await api.deleteMeal(id); toast("Ricetta eliminata"); nav("/spesa/ricette"); } catch (e) { toast((e as Error).message, "err"); }
+  }
+  if (edit) return (
+    <div className="space-y-4"><h1 className="text-2xl font-bold">Modifica ricetta</h1>
+      <RecipeForm initial={meal} label="Salva modifiche" onSubmit={async (d) => { await api.updateMeal(id, d); setMeal(await api.meal(id)); setEdit(false); toast("Ricetta aggiornata"); }} />
+      <button className={`${btnSoft} w-full`} onClick={() => setEdit(false)}>Annulla</button>
+    </div>);
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-2"><h1 className="text-2xl font-bold">{meal.name}</h1>
+        <div className="flex"><button aria-label="Modifica ricetta" onClick={() => setEdit(true)} className="rounded-lg p-2 hover:bg-plum/[.07]"><Pencil /></button>
+          <button aria-label="Elimina ricetta" onClick={del} className="rounded-lg p-2 text-rose-600 hover:bg-rose-100"><Trash2 /></button></div></div>
+      {meal.description && <p className="whitespace-pre-wrap">{meal.description}</p>}
+      {meal.ingredients.length > 0 && <>
+        <h2 className="font-bold">Ingredienti</h2>
+        <ul className="stagger space-y-2">{meal.ingredients.map((g, i) => (
+          <li key={i}><label className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(58,47,69,.06)]">
+            <input type="checkbox" className="size-5 accent-basil" checked={sel.has(i)} onChange={() => setSel((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
+            <b>{g.name}</b><span className="ml-auto text-plum/70">{g.quantity} {g.unit}</span></label></li>))}</ul>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button className={`${btnMain} flex-1`} onClick={() => addToCart(false)}><ShoppingBasket size={18} />Aggiungi alla spesa</button>
+          <button className={`${btnSoft} flex-1`} onClick={() => addToCart(true)}><Repeat size={18} />Aggiungi come default</button></div></>}
+    </div>
+  );
+}

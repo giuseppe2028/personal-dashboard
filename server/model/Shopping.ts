@@ -21,13 +21,6 @@ class Shopping extends Model<
 > {
   declare id: CreationOptional<number>;
   declare name: string;
-  declare quantity: number | null;
-  declare unit: CreationOptional<string>;
-  declare isDefault: boolean;
-
-  // Nota: createdAt/updatedAt non vengono dichiarati qui perché, se dichiarati,
-  // TypeScript pretende una entry esplicita per loro anche nell'oggetto passato
-  // a .init(), mentre Sequelize li gestisce già in automatico con timestamps: true.
 }
 
 Shopping.init(
@@ -44,26 +37,6 @@ Shopping.init(
         notEmpty: true,
       },
     },
-    quantity: {
-      type: DataTypes.FLOAT,
-      allowNull: true,
-      validate: {
-        min: 0,
-      },
-    },
-    unit: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      defaultValue: "pcs",
-    },
-    isDefault: {
-      type: DataTypes.BOOLEAN,
-      allowNull: false,
-      // NOTE: nell'originale è "default: true" invece di "defaultValue: true"
-      // (probabile refuso), quindi Sequelize non applica alcun default reale.
-      // Mantenuto identico per non alterare il comportamento esistente.
-      default: true,
-    } as any,
   },
   {
     sequelize,

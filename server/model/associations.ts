@@ -10,29 +10,52 @@ import { logger } from "../util/Logger.ts";
 import Exspense from "./Exspense.ts";
 import Conto from "./Conto.ts";
 import CategoriaSpesa from "./CategoriaSpesa.ts";
+import { sequelize } from "../db/dbConfig.ts";
+import { DataTypes } from "sequelize";
+
+
+const Shopping_Ingredient = sequelize.define(
+  'Shopping_Ingredient',
+  {
+    quantity: DataTypes.INTEGER,
+    unityOfMeasure: DataTypes.STRING
+  },
+  { timestamps: true },
+);
+
+
+const Meal_Ingredient = sequelize.define(
+  'Shopping_Ingredient',
+  {
+    quantity: DataTypes.INTEGER,
+    unityOfMeasure: DataTypes.STRING
+  },
+  { timestamps: true },
+);
 
 // Many-to-Many: Shopping <-> Ingredient
 Shopping.belongsToMany(Ingredient, {
-  through: "ShoppingListIngredient",
+  through: "Shopping_Ingredient",
   foreignKey: "shoppingId",
   otherKey: "ingredientId",
 });
 
 Ingredient.belongsToMany(Shopping, {
-  through: "ShoppingListIngredient",
+  through: "Shopping_Ingredient",
   foreignKey: "ingredientId",
   otherKey: "shoppingId",
 });
 
+
 // Many-to-Many: Meal <-> Ingredient
 Meal.belongsToMany(Ingredient, {
-  through: "MealIngredient",
+  through: "Meal_Ingredient",
   foreignKey: "mealId",
   otherKey: "ingredientId",
 });
 
 Ingredient.belongsToMany(Meal, {
-  through: "MealIngredient",
+  through: "Meal_Ingredient",
   foreignKey: "ingredientId",
   otherKey: "mealId",
 });

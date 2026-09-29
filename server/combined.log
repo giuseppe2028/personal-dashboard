@@ -291,3 +291,21 @@
 {"level":"info","message":"Database synchronized successfully.","timestamp":"2026-09-29 13:38:12"}
 {"level":"info","message":"Personal Assistant Server listening on port 3000","timestamp":"2026-09-29 13:38:12"}
 {"level":"info","message":"Received SIGINT. Shutting down gracefully...","timestamp":"2026-09-29 13:38:13"}
+{"level":"info","message":"Database model associations successfully initialized.","timestamp":"2026-09-29 20:39:12"}
+{"level":"info","message":"Database connection has been established successfully.","timestamp":"2026-09-29 20:39:12"}
+{"level":"info","message":"Database synchronized successfully.","timestamp":"2026-09-29 20:39:12"}
+{"level":"info","message":"Personal Assistant Server listening on port 3000","timestamp":"2026-09-29 20:39:12"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:28"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:28"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:41"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:41"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:49"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:49"}
+{"level":"info","message":"Incoming Request: GET /ingredients","timestamp":"2026-09-29 20:39:50"}
+{"level":"info","message":"Incoming Request: GET /ingredients","timestamp":"2026-09-29 20:39:50"}
+{"level":"info","message":"Incoming Request: GET /meals","timestamp":"2026-09-29 20:39:51"}
+{"level":"info","message":"Incoming Request: GET /meals","timestamp":"2026-09-29 20:39:51"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:53"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:53"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:59"}
+{"level":"info","message":"Incoming Request: GET /shopping/cart","timestamp":"2026-09-29 20:39:59"}
