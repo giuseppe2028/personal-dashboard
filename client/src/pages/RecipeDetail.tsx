@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Pencil, Repeat, ShoppingBasket, Trash2 } from "lucide-react";
-import { api } from "../api";
-import type { Meal } from "../types";
+import { addToList, api, ensureIngredient, sortLists } from "../api";
+import type { Meal, ShoppingList } from "../types";
 import RecipeForm from "../components/RecipeForm";
-import { btnMain, btnSoft, Skeleton, useToast } from "../components/ui";
+import { btnMain, btnSoft, inp, Skeleton, useToast } from "../components/ui";
 
 export default function RecipeDetail() {
   const id = Number(useParams().id); const nav = useNavigate(); const toast = useToast();
   const [meal, setMeal] = useState<Meal | null>(null); const [edit, setEdit] = useState(false); const [sel, setSel] = useState<Set<number>>(new Set());
   useEffect(() => { api.meal(id).then((m) => { setMeal(m); setSel(new Set(m.ingredients.map((_, i) => i))); }).catch((e) => { toast(e.message, "err"); nav("..", { relative: "path" }); }); /* eslint-disable-next-line */ }, [id]);
+  const [lists, setLists] = useState<ShoppingList[]>([]); const [listId, setListId] = useState(0);
+  useEffect(() => { api.lists().then((l) => { const x = sortLists(l); setLists(x); setListId(x[0]?.id ?? 0); }).catch(() => {}); }, []);
   if (!meal) return <Skeleton />;
 
   async function addToCart(asDefault: boolean) {
@@ -17,8 +19,9 @@ export default function RecipeDetail() {
     if (!chosen.length) return toast("Seleziona almeno un ingrediente", "err");
     try {
       for (const g of chosen) {
-        if (asDefault) { if (g.ingredientId) await api.updateIngredient(g.ingredientId, { default: true }); else await api.addIngredient({ name: g.name, default: true }); }
-        await api.addCart({ name: g.name, quantity: g.quantity, unit: g.unit, isDefault: asDefault });
+        const ing = g.ingredientId ? { id: g.ingredientId, name: g.name } : await ensureIngredient(g.name, asDefault);
+        if (asDefault && g.ingredientId) await api.updateIngredient(g.ingredientId, { default: true });
+        await addToList(await api.list(listId), ing, Math.max(1, Math.round(g.quantity)), g.unit, asDefault);
       }
       toast(asDefault ? "Aggiunti come default" : "Aggiunti alla lista");
     } catch (e) { toast((e as Error).message, "err"); }
@@ -44,9 +47,10 @@ export default function RecipeDetail() {
           <li key={i}><label className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(58,47,69,.06)]">
             <input type="checkbox" className="size-5 accent-basil" checked={sel.has(i)} onChange={() => setSel((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
             <b>{g.name}</b><span className="ml-auto text-plum/70">{g.quantity} {g.unit}</span></label></li>))}</ul>
+        <label className="block text-sm">Lista di destinazione<select className={inp} value={listId} onChange={(e) => setListId(Number(e.target.value))}>{lists.length === 0 && <option value={0}>Crea prima una lista</option>}{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button className={`${btnMain} flex-1`} onClick={() => addToCart(false)}><ShoppingBasket size={18} />Aggiungi alla spesa</button>
-          <button className={`${btnSoft} flex-1`} onClick={() => addToCart(true)}><Repeat size={18} />Aggiungi come default</button></div></>}
+          <button className={`${btnMain} flex-1`} disabled={!listId} onClick={() => addToCart(false)}><ShoppingBasket size={18} />Aggiungi alla spesa</button>
+          <button className={`${btnSoft} flex-1`} disabled={!listId} onClick={() => addToCart(true)}><Repeat size={18} />Aggiungi come default</button></div></>}
     </div>
   );
 }

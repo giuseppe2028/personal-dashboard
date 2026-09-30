@@ -39,10 +39,11 @@ export const getAllShopping = async (filters = {}) => {
     return shoppingList;
   } catch (error) {
     const err = error as Error;
-    logger.error("Error fetching meals:", { error: err.message });
+    logger.error("Error fetching shopping list:", { error: err.message });
     throw error;
   }
 };
+
 
 /**
  * Retrieves all shopping matching optional query filters, including associated ingredients.
@@ -50,7 +51,26 @@ export const getAllShopping = async (filters = {}) => {
  * @param {Object} [filters={}] - Sequelize query filters.
  * @returns {Promise<Meal[]>} List of meals.
  */
-export const getSingleShopping = async (id) => {
+export const createShoppingList = async (body:any) => {
+  try {
+    const shoppingList = await Shopping.create({
+      name: body.name,
+    });
+    return shoppingList;
+  } catch (error) {
+    const err = error as Error;
+    logger.error("Error fetching shopping list:", { error: err.message });
+    throw error;
+  }
+};
+
+/**
+ * Retrieves all the elements of a single shopping list.
+ *
+ * @param {Object} [filters={}] - Sequelize query filters.
+ * @returns {Promise<Meal[]>} List of meals.
+ */
+export const getSingleShopping = async (id:number) => {
   try {
     const shoppingEl = await Shopping.findOne({
       where:{
@@ -67,30 +87,111 @@ export const getSingleShopping = async (id) => {
 };
 
 
-export const generateShoppingList = async (): Promise<void> => {
-  const shoppingDefaultElements = await Shopping.findAll({
-    where: {
-      isDefault: true,
-    },
-  });
+/**
+ * Retrieves all the elements of a single shopping list.
+ *
+ * @param {Object} [filters={}] - Sequelize query filters.
+ * @returns {Promise<Meal[]>} List of meals.
+ */
+export const insertIngredientToShoppingList = async (shoppingListNumer:number,reqBody:any) => {
+  try {
+    const shoppingEl = await Shopping.findOne({
+      where:{
+        id:shoppingListNumer
+      }, 
+    });
 
-  if (shoppingDefaultElements.length !== 1) {
-    throw new GenericError(
-      "Too much default list or no default list"
-    );
+    const ingredient = await Ingredient.findOne({
+      where:{
+        id:reqBody.ingredientId
+      }, 
+    });
+
+    if(ingredient == null){
+      throw new Error("Ingredient Not Found");
+    }
+
+
+    await shoppingEl.addIngredient(ingredient);
+    return shoppingEl;
+  } catch (error) {
+    const err = error as Error;
+    logger.error("Error inserting ingredient to shopping list:", { error: err.message });
+    throw error;
   }
-
-  const defaultShopping = shoppingDefaultElements[0];
-
-  const defaultIngredients = await Ingredient.findAll({
-    where: {
-      default: true,
-    },
-  });
-
-  await defaultShopping.addIngredients(defaultIngredients, {
-    through: {
-      checked: false,
-    },
-  });
 };
+
+
+
+/**
+ * Retrieves all the elements of a single shopping list.
+ *
+ * @param {Object} [filters={}] - Sequelize query filters.
+ * @returns {Promise<Meal[]>} List of meals.
+ */
+export const deleteList = async (id:number) => {
+  try {
+    await Shopping.destroy({
+      where:{
+        id
+      }
+    });
+    return true;
+  } catch (error) {
+    const err = error as Error;
+    logger.error("Error deleting shopping list:", { error: err.message });
+    throw error;
+  }
+};
+
+
+/**
+ * Retrieves all the elements of a single shopping list.
+ *
+ * @param {Object} [filters={}] - Sequelize query filters.
+ * @returns {Promise<Meal[]>} List of meals.
+ */
+export const deleteListIngredientFromList = async (id:number,ingredientId:number) => {
+  try {
+    const shopping = await Shopping.findOne({
+      where:{
+        id
+      }
+    });
+    shopping.removeIngredient(ingredientId);
+    return shopping;
+  } catch (error) {
+    const err = error as Error;
+    logger.error("Error deleting shopping list:", { error: err.message });
+    throw error;
+  }
+};
+
+/**
+ * Retrieves all the elements of a single shopping list.
+ *
+ * @param {Object} [filters={}] - Sequelize query filters.
+ * @returns {Promise<Meal[]>} List of meals.
+ */
+export const modifyListIngredientFromList = async (id:number,ingredientId:number,body:any) => {
+  try {
+    const shopping = await Shopping.findOne({
+      where:{
+        id
+      }
+    });
+    const ingredients = await shopping.getIngredients({
+      where: {
+        id: ingredientId
+      }
+    });
+    ingredients.quantity = body.quantity; 
+    ingredients.checked = body.checked; 
+    return shopping;
+  } catch (error) {
+    const err = error as Error;
+    logger.error("Error deleting shopping list:", { error: err.message });
+    throw error;
+  }
+};
+

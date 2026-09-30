@@ -33,7 +33,7 @@ export const getAllIngredients = async (filters = {}) => {
  * @param {number|string} ingredientId - ID of the ingredient to retrieve.
  * @returns {Promise<Ingredient|null>} The ingredient record, or null if not found.
  */
-export const getSingleIngredient = async (ingredientId) => {
+export const getSingleIngredient = async (ingredientId:number) => {
   try {
     const ingredient = await Ingredient.findByPk(ingredientId);
     return ingredient;
@@ -60,8 +60,6 @@ export const insertIngredient = async (ingredientData) => {
   if (existing) {
     throw new AlreadyExistsError(`Ingredient '${ingredientData.name}' already exists`);
   }
-
-  ingredientData.default = true;
 
   try {
     const ingredient = await Ingredient.create(ingredientData);

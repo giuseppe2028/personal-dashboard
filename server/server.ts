@@ -65,16 +65,18 @@ const server = app.listen(port, () => {
   logger.info(`Personal Assistant Server listening on port ${port}`);
 });
 
-// Graceful shutdown handling
-const gracefulShutdown = (signal: NodeJS.Signals): void => {
-  logger.info(`Received ${signal}. Shutting down gracefully...`);
-  server.close(() => {
-    logger.info("HTTP server closed.");
-    process.exit(0);
-  });
-};
+server.on("listening", () => {
+  console.log("🔥 LISTENING EVENT");
+  console.log("listening:", server.listening);
+  console.log("address:", server.address());
+});
 
-process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+server.on("close", () => {
+  console.log("🔥 CLOSE EVENT");
+});
+
+server.on("error", (err) => {
+  console.error("🔥 SERVER ERROR:", err);
+});
 
 export default app;
