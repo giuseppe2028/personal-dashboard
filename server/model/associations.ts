@@ -17,7 +17,7 @@
   const Shopping_Ingredient = sequelize.define(
     'Shopping_Ingredient',
     {
-      quantity: DataTypes.INTEGER,
+      : DataTypes.INTEGER,
       unityOfMeasure: DataTypes.STRING,
       default: DataTypes.BOOLEAN, 
       checked:DataTypes.BOOLEAN

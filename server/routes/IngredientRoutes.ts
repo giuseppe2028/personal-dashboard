@@ -30,6 +30,7 @@ router.get("/", (req: Request, res: Response, next: NextFunction) => {
     .catch((err) => next(err));
 });
 
+
 /**
  * GET /ingredients/:id
  * Retrieves a single ingredient by ID.
