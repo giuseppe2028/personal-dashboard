@@ -1,19 +1,40 @@
 package di
 
+import config.AiConfig
 import config.DatabaseFactory
+import connector.GeminiConnector
 import io.ktor.server.application.Application
 import io.ktor.server.plugins.di.dependencies
 import org.jetbrains.exposed.v1.jdbc.Database
 import repository.IngredientRepository
 import repository.IngredientRepositoryImpl
+import repository.MealRepository
+import repository.MealRepositoryImpl
+import service.GeminiService
 import service.IngredientService
 import service.IngredientServiceImpl
+import service.MealService
+import service.MealServiceImpl
 
 fun Application.configureDependencies() {
+    val aiConfig = AiConfig(
+        apiKey = environment.config
+            .property("ai.apiKey")
+            .getString(),
+        model = environment.config
+            .property("ai.model")
+            .getString()
+    )
+
     val database = DatabaseFactory.init()
     dependencies {
         provide<Database> { database }
+        provide<AiConfig> { aiConfig }
         provide<IngredientRepository>(IngredientRepositoryImpl::class)
         provide<IngredientService>(IngredientServiceImpl::class)
+        provide<MealService>(MealServiceImpl::class)
+        provide<MealRepository>(MealRepositoryImpl::class)
+        provide<GeminiService> (GeminiService::class)
+        provide<GeminiConnector> (GeminiConnector::class)
     }
 }

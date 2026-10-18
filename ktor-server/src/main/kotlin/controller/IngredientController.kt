@@ -1,5 +1,7 @@
 package controller
 
+import com.sun.management.internal.GcInfoCompositeData.getId
+import data.ShoppingIngredientTable.ingredient
 import dto.IngredientDto
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -15,23 +17,34 @@ import service.IngredientServiceImpl
 
 fun Route.ingredientRoutes(ingredientService: IngredientService) {
     route("/ingredients") {
-        get("/"){
+        get {
             val ingredients = ingredientService.getAllIngredients()
             call.respond(ingredients)
         }
 
         get("/{id}"){
-
+            val id: Int = (call.parameters["id"] ?: return@get call.respond(HttpStatusCode.BadRequest)).toInt()
+            val ingredient = ingredientService.getIngredientById(id);
+            call.respond(ingredient)
         }
 
-        post("/"){
+        post {
             val ingredient = call.receive<IngredientDto>()
             val createIngredient = ingredientService.createIngredient(ingredient)
             call.respond(createIngredient)
         }
 
-        put("/{id}"){}
+        put("/{id}"){
+            val id: Int = (call.parameters["id"] ?: return@put call.respond(HttpStatusCode.BadRequest)).toInt()
+            val ingredientDto = call.receive<IngredientDto>()
+            val ingredient = ingredientService.updateIngredient(id,ingredientDto);
+            call.respond(ingredient)
+        }
 
-        delete("/{id}"){}
+        delete("/{id}"){
+            val id: Int = (call.parameters["id"] ?: return@delete call.respond(HttpStatusCode.BadRequest)).toInt()
+            val delete = ingredientService.deleteIngredient(id);
+            call.respond(delete)
+        }
     }
 }

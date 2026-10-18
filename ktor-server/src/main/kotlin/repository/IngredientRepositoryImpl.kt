@@ -1,13 +1,14 @@
 package repository
 
 import data.IngredientTable
+import dto.GeneratedIngredient
+import dto.IngredientDto
 import entity.IngredientEntity
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
 
 class IngredientRepositoryImpl: IngredientRepository {
     override fun findAll(): List<IngredientEntity> = transaction {
@@ -18,7 +19,7 @@ class IngredientRepositoryImpl: IngredientRepository {
         IngredientEntity.findById(id)
     }
 
-    override fun save(ingredient: IngredientEntity):IngredientEntity =
+    override fun save(ingredient: IngredientDto):IngredientEntity =
         transaction {
             val insert = IngredientTable.insert {
                 it[name] = ingredient.name
@@ -34,7 +35,7 @@ class IngredientRepositoryImpl: IngredientRepository {
 
     override fun update(
         id: Int,
-        entity: IngredientEntity
+        entity: IngredientDto
     ): IngredientEntity? = transaction {
         val ingredient = IngredientEntity.findById(id)
             ?: return@transaction null
@@ -56,6 +57,27 @@ class IngredientRepositoryImpl: IngredientRepository {
     override fun findByName(name: String): IngredientEntity? {
         return transaction {
             IngredientEntity.find { IngredientTable.name eq name }.firstOrNull()
+        }
+    }
+
+    override fun findIngredientInList(ingredientNames: List<String>): List<IngredientEntity> {
+        return transaction {
+            IngredientEntity.find { IngredientTable.name inList ingredientNames }.toList()
+        }
+    }
+
+    override fun saveAll(
+        ingredients: List<GeneratedIngredient>
+    ): List<IngredientEntity> = transaction {
+        ingredients.map { dto ->
+            IngredientEntity.new {
+                name = dto.name
+                kcal = dto.kcal
+                protein = dto.protein
+                fat = dto.fat
+                carb = dto.carb
+                default = false
+            }
         }
     }
 

@@ -2,6 +2,8 @@ package config
 
 
 import data.IngredientTable
+import data.MealIngredientTable
+import data.MealTable
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -11,7 +13,7 @@ object DatabaseFactory {
 
     fun init(): Database {
         val dbPath = System.getenv("SQLITE_DB_PATH")
-            ?: "data/ingredients.db"
+            ?: "ktor-server/data/db.db"
 
         val dbFile = File(dbPath).absoluteFile
         dbFile.parentFile?.mkdirs()
@@ -23,6 +25,8 @@ object DatabaseFactory {
 
         transaction(database) {
             SchemaUtils.create(IngredientTable)
+            SchemaUtils.create(MealTable)
+            SchemaUtils.create(MealIngredientTable)
         }
 
         return database
