@@ -9,5 +9,5 @@ object ShoppingIngredientTable : IntIdTable("shopping_ingredient") {
     val default = bool("default").default(false)
     val checked = bool("checked").default(false)
     val ingredient = reference("ingredient", IngredientTable)
-    val shopping = reference("shopping", ShoppingIngredientTable)
+    val shopping = reference("shopping", ShoppingTable)
 }

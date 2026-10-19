@@ -10,11 +10,15 @@ import repository.IngredientRepository
 import repository.IngredientRepositoryImpl
 import repository.MealRepository
 import repository.MealRepositoryImpl
+import repository.ShoppingRepository
+import repository.ShoppingRepositoryImpl
 import service.GeminiService
 import service.IngredientService
 import service.IngredientServiceImpl
 import service.MealService
 import service.MealServiceImpl
+import service.ShoppingService
+import service.ShoppingServiceImpl
 
 fun Application.configureDependencies() {
     val aiConfig = AiConfig(
@@ -34,6 +38,8 @@ fun Application.configureDependencies() {
         provide<IngredientService>(IngredientServiceImpl::class)
         provide<MealService>(MealServiceImpl::class)
         provide<MealRepository>(MealRepositoryImpl::class)
+        provide<ShoppingRepository>(ShoppingRepositoryImpl::class)
+        provide<ShoppingService>(ShoppingServiceImpl::class)
         provide<GeminiService> (GeminiService::class)
         provide<GeminiConnector> (GeminiConnector::class)
     }

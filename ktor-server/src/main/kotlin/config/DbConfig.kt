@@ -4,6 +4,8 @@ package config
 import data.IngredientTable
 import data.MealIngredientTable
 import data.MealTable
+import data.ShoppingIngredientTable
+import data.ShoppingTable
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -27,6 +29,8 @@ object DatabaseFactory {
             SchemaUtils.create(IngredientTable)
             SchemaUtils.create(MealTable)
             SchemaUtils.create(MealIngredientTable)
+            SchemaUtils.create(ShoppingTable)
+            SchemaUtils.create(ShoppingIngredientTable)
         }
 
         return database
