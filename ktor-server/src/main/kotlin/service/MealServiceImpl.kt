@@ -2,6 +2,7 @@ package service
 
 import Exception.AlreadyExistsException
 import Exception.ValidationException
+import data.MealIngredientTable
 import dto.CreateMealDto
 import dto.MealDto
 import dto.MealPromptPayload
@@ -11,6 +12,8 @@ import factory.toDto
 import io.ktor.server.plugins.NotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
@@ -22,13 +25,18 @@ class MealServiceImpl(private val repository: MealRepository, private val ingred
     private val logger = LoggerFactory.getLogger(MealService::class.java)
 
     override fun getAllMeals(): List<MealDto> = transaction {
-        repository.findAll().map {
-            it.toDto()
-        }
+        logger.info("Fetching all meals")
+        val meals = repository.findAll().map { it.toDto() }
+        logger.info("Fetched {} meals", meals.size)
+        meals
     }
 
     override fun getMealById(id: Int): MealDto = transaction {
-        val meal = repository.findById(id) ?: throw NotFoundException(id.toString())
+        logger.info("Fetching meal id={}", id)
+        val meal = repository.findById(id) ?: run {
+            logger.warn("Meal not found id={}", id)
+            throw NotFoundException(id.toString())
+        }
         meal.toDto()
     }
 
@@ -70,9 +78,10 @@ class MealServiceImpl(private val repository: MealRepository, private val ingred
             }
         )
 
-        // 3. Gemini fuori dalla transazione
+        logger.info("Calling Gemini for meal generation name={}", mealDto.name)
         val messageString = Json.encodeToString(promptPayload)
         val generatedData = geminiService.interactWithGemini(messageString)
+        logger.info("Gemini response received meal={} ingredients={}", generatedData.name, generatedData.ingredients.size)
 
         // 4. Persistenza nella stessa transazione
         val createdMealId = newSuspendedTransaction(Dispatchers.IO) {
@@ -107,39 +116,54 @@ class MealServiceImpl(private val repository: MealRepository, private val ingred
                 .distinctBy { it.id.value }
 
             allIngredients.forEach { ingredient ->
-                val generatedIngredient = generatedData.ingredients.find {
+                val generatedIngredient = generatedData.newIngredients.find {
+                    it.name.equals(ingredient.name, ignoreCase = true)
+                }
+                val alreadyExistIngredients = generatedData.ingredients.find {
                     it.name.equals(ingredient.name, ignoreCase = true)
                 }
 
+
                 // Non creare associazioni senza dati validi.
-                if (generatedIngredient == null) {
+                if (generatedIngredient != null && alreadyExistIngredients != null) {
                     throw ValidationException(
-                        "Missing generated data for ingredient: ${ingredient.name}"
+                        "Errore di logica nel database"
+                    )
+                }
+
+                if (generatedIngredient == null && alreadyExistIngredients == null) {
+                    throw ValidationException(
+                        "Entrambi gli ingredienti non possono essere null"
                     )
                 }
 
                 MealIngredientEntity.new {
                     meal = createdMeal
                     this.ingredient = ingredient
-                    quantity = generatedIngredient.quantity ?: 0.0
-                    unityOfMeasure = generatedIngredient.unit ?: ""
+                    quantity = (generatedIngredient?.quantity ?: alreadyExistIngredients?.quantity)?: throw ValidationException("Errore, entrambi le quantity sono null")
+                    unityOfMeasure = (generatedIngredient?.unit ?: alreadyExistIngredients?.unit)?: throw ValidationException("Errore, entrambe le unit sono null")
                 }
             }
 
             createdMeal.id.value
         }
 
+        logger.info("Meal created successfully id={} name={}", createdMealId, mealDto.name)
         // 5. Recupera il pasto appena creato
         return getMealById(createdMealId)
     }
 
     override fun updateMeal(id: Int, mealDto: MealDto): MealDto = transaction {
+        logger.info("Updating meal id={}", id)
         val update = repository.update(id, mealDto)
+        logger.info("Meal updated id={}", id)
         update.toDto()
     }
 
     override fun deleteMeal(id: Int) {
+        logger.info("Deleting meal id={}", id)
         repository.delete(id)
+        logger.info("Meal deleted id={}", id)
     }
 
 }

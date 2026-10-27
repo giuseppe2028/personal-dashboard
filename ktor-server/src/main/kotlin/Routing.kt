@@ -1,6 +1,8 @@
 
 package com.kotlin
 
+import config.configureCORS
+import config.configureLogging
 import config.configureStatusPages
 import controller.ingredientRoutes
 import controller.mealRoutes
@@ -15,7 +17,9 @@ import service.ShoppingService
 
 fun Application.module() {
     configureDependencies()
+    configureLogging()
     configureStatusPages()
+    configureCORS()
     val ingredientService: IngredientService by dependencies
     val mealService: MealService by dependencies
     val shoppingService: ShoppingService by dependencies
