@@ -12,6 +12,9 @@ import repository.MealRepository
 import repository.MealRepositoryImpl
 import repository.ShoppingRepository
 import repository.ShoppingRepositoryImpl
+import service.CashFlowAiService
+import service.CashFlowService
+import service.CashFlowServiceImpl
 import service.GeminiService
 import service.IngredientService
 import service.IngredientServiceImpl
@@ -40,7 +43,9 @@ fun Application.configureDependencies() {
         provide<MealRepository>(MealRepositoryImpl::class)
         provide<ShoppingRepository>(ShoppingRepositoryImpl::class)
         provide<ShoppingService>(ShoppingServiceImpl::class)
-        provide<GeminiService> (GeminiService::class)
-        provide<GeminiConnector> (GeminiConnector::class)
+        provide<GeminiService>(GeminiService::class)
+        provide<GeminiConnector>(GeminiConnector::class)
+        provide<CashFlowAiService>(CashFlowAiService::class)
+        provide<CashFlowService>(CashFlowServiceImpl::class)
     }
 }
