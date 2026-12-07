@@ -12,7 +12,7 @@ data class CreateShoppingDto(
 /** Input for a single ingredient to attach to a shopping list. */
 @Serializable
 data class ShoppingIngredientInput(
-    val ingredientId: Int,
+    val ingredientId: Int = 0,
     val quantity: Int,
     val unityOfMeasure: String,
     val default: Boolean = false,

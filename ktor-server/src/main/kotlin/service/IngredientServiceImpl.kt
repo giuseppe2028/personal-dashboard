@@ -2,6 +2,7 @@ package service
 
 import Exception.AlreadyExistsException
 import dto.IngredientDto
+import dto.UpdateIngredientDto
 import factory.toDto
 import io.ktor.server.plugins.NotFoundException
 import org.slf4j.LoggerFactory
@@ -45,6 +46,16 @@ class IngredientServiceImpl(private val repository: IngredientRepository): Ingre
             throw NotFoundException(id.toString())
         }
         logger.info("Ingredient updated id={}", id)
+        return ingredientEntity.toDto()
+    }
+
+    override fun updateIngredientPartial(id: Int, patch: UpdateIngredientDto): IngredientDto {
+        logger.info("Partially updating ingredient id={}", id)
+        val ingredientEntity = repository.updatePartial(id, patch) ?: run {
+            logger.warn("Ingredient not found for partial update id={}", id)
+            throw NotFoundException(id.toString())
+        }
+        logger.info("Ingredient partially updated id={}", id)
         return ingredientEntity.toDto()
     }
 

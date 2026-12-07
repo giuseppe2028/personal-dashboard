@@ -23,4 +23,5 @@ class CashFlowEntity(id: EntityID<Int>) : IntEntity(id) {
     var importoAssoluto by CashFlowTable.importoAssoluto
     var anno by CashFlowTable.anno
     var mese by CashFlowTable.mese
+    var externalHash: String? by CashFlowTable.externalHash
 }

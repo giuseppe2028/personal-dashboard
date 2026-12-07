@@ -1,9 +1,11 @@
 package repository
 
+import data.IngredientTable
 import data.MealIngredientTable
 import data.MealTable
 import dto.MealDto
 import dto.MealIngredientInput
+import entity.IngredientEntity
 import entity.MealEntity
 import entity.MealIngredientEntity
 import org.jetbrains.exposed.v1.core.eq
@@ -70,7 +72,7 @@ class MealRepositoryImpl : MealRepository {
         }
     }
 
-    override fun update(id:Int, meal: MealDto) = transaction {
+    override fun update(id: Int, meal: MealDto) = transaction {
         MealTable.update({ MealTable.id eq id }) {
             it[name] = meal.name
             it[description] = meal.description
@@ -81,7 +83,30 @@ class MealRepositoryImpl : MealRepository {
             it[cookingTime] = meal.cookingTime
             it[fat] = meal.fat
         }
-        val updatedMeal = MealEntity.findById(id) ?: throw Exception("Error in updating meal")
+        val updatedMeal = MealEntity.findById(id) ?: throw io.ktor.server.plugins.NotFoundException("Meal not found: $id")
+
+        // Sincronizza gli ingredienti della ricetta
+        MealIngredientTable.deleteWhere { MealIngredientTable.meal eq id }
+        meal.ingredients.forEach { ingDto ->
+            val ingEntity = ingDto.ingredient.id.takeIf { it > 0 }?.let { IngredientEntity.findById(it) }
+                ?: IngredientEntity.find { IngredientTable.name eq ingDto.ingredient.name }.firstOrNull()
+                ?: IngredientEntity.new {
+                    name = ingDto.ingredient.name
+                    kcal = ingDto.ingredient.kcal
+                    protein = ingDto.ingredient.protein
+                    fat = ingDto.ingredient.fat
+                    carb = ingDto.ingredient.carb
+                    default = ingDto.ingredient.default
+                }
+
+            MealIngredientTable.insert {
+                it[MealIngredientTable.meal] = id
+                it[MealIngredientTable.ingredient] = ingEntity.id
+                it[MealIngredientTable.quantity] = ingDto.quantity
+                it[MealIngredientTable.unityOfMeasure] = ingDto.unityOfMeasure
+            }
+        }
+
         updatedMeal
     }
 

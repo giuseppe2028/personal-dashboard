@@ -1,0 +1,11 @@
+build/
+.gradle/
+.kotlin/
+.idea/
+data/
+ktor-server/
+*.db
+.env
+.env.*
+src/main/resources/application-local.yaml
+.DS_Store

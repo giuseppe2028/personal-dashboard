@@ -13,4 +13,6 @@ h1{letter-spacing:-.02em}
 .stagger>:nth-child(2){animation-delay:.06s}.stagger>:nth-child(3){animation-delay:.12s}.stagger>:nth-child(4){animation-delay:.18s}
 .stagger>:nth-child(5){animation-delay:.24s}.stagger>:nth-child(6){animation-delay:.3s}.stagger>:nth-child(n+7){animation-delay:.36s}
 .skeleton{background:linear-gradient(90deg,#e9eee6 25%,#f6f9f3 50%,#e9eee6 75%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+.no-scrollbar::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

@@ -6,13 +6,18 @@ import connector.GeminiConnector
 import io.ktor.server.application.Application
 import io.ktor.server.plugins.di.dependencies
 import org.jetbrains.exposed.v1.jdbc.Database
+import repository.BalanceRepository
+import repository.CashFlowRepository
 import repository.IngredientRepository
 import repository.IngredientRepositoryImpl
 import repository.MealRepository
 import repository.MealRepositoryImpl
 import repository.ShoppingRepository
 import repository.ShoppingRepositoryImpl
+import service.BalanceService
+import service.BalanceServiceImpl
 import service.CashFlowAiService
+import service.CashFlowClassifier
 import service.CashFlowService
 import service.CashFlowServiceImpl
 import service.GeminiService
@@ -45,7 +50,11 @@ fun Application.configureDependencies() {
         provide<ShoppingService>(ShoppingServiceImpl::class)
         provide<GeminiService>(GeminiService::class)
         provide<GeminiConnector>(GeminiConnector::class)
-        provide<CashFlowAiService>(CashFlowAiService::class)
+        provide<CashFlowRepository>(CashFlowRepository::class)
+        provide<BalanceRepository>(BalanceRepository::class)
+        provide<CashFlowAiService> { CashFlowAiService(resolve()) }
+        provide<CashFlowClassifier> { resolve<CashFlowAiService>() }
         provide<CashFlowService>(CashFlowServiceImpl::class)
+        provide<BalanceService>(BalanceServiceImpl::class)
     }
 }

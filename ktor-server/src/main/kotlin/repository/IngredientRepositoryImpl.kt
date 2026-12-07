@@ -3,6 +3,7 @@ package repository
 import data.IngredientTable
 import dto.GeneratedIngredient
 import dto.IngredientDto
+import dto.UpdateIngredientDto
 import entity.IngredientEntity
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
@@ -46,6 +47,23 @@ class IngredientRepositoryImpl: IngredientRepository {
         ingredient.protein = entity.protein
         ingredient.fat = entity.fat
         ingredient.default = entity.default
+
+        ingredient
+    }
+
+    override fun updatePartial(
+        id: Int,
+        patch: UpdateIngredientDto
+    ): IngredientEntity? = transaction {
+        val ingredient = IngredientEntity.findById(id)
+            ?: return@transaction null
+
+        patch.name?.takeIf { it.isNotBlank() }?.let { ingredient.name = it }
+        patch.kcal?.let { ingredient.kcal = it }
+        patch.carb?.let { ingredient.carb = it }
+        patch.protein?.let { ingredient.protein = it }
+        patch.fat?.let { ingredient.fat = it }
+        patch.default?.let { ingredient.default = it }
 
         ingredient
     }

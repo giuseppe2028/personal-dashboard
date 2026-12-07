@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CreateMealDto(
     val name: String,
-    val description: String,
+    val description: String = "",
     val kcal: Int = 0,
     val protein: Double = 0.0,
     val cookingTime: Int = 0,

@@ -1,0 +1,10 @@
+ktor:
+  deployment:
+    port: "$PORT:8080"
+  application:
+    modules:
+      - com.kotlin.SerializationKt.configureSerialization
+      - com.kotlin.RoutingKt.module
+ai:
+  model: "$AI_MODEL:google/gemini-2.5-flash"
+  apiKey: "$OPENROUTER_API_KEY:"

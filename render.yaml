@@ -1,0 +1,37 @@
+services:
+  # ── 1. Backend Ktor (Java 21 via Docker) — Free Tier (0 €, no credit card) ──
+  - type: web
+    name: personal-assistant-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: ktor-server
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Incolla qui la connection string di Neon (postgresql://...)
+      - key: OPENROUTER_API_KEY
+        sync: false # Incolla qui la tua chiave API OpenRouter
+      - key: AI_MODEL
+        value: google/gemini-2.5-flash
+      - key: ALLOW_RENDER_ORIGINS
+        value: "true"
+
+  # ── 2. Frontend React + Vite (Static Site) — Free Tier (0 €, no sleep) ──────
+  - type: web
+    name: personal-assistant-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: personal-assistant-api
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

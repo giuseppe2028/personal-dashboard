@@ -1,15 +1,170 @@
 package controller
 
+import dto.CreateCashFlowDto
+import dto.FinanceEnumsDto
+import dto.UpdateCashFlowDto
+import enums.CategoriaContoEnum
+import enums.CategoriaSpesaEnum
 import enums.ContoEnum
+import enums.TipoMovimentoEnum
 import io.ktor.http.*
 import io.ktor.http.content.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import org.slf4j.LoggerFactory
 import service.CashFlowService
+
+private val logger = LoggerFactory.getLogger("controller.CashFlowController")
 
 fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
     route("/api/cashflow") {
+
+        /**
+         * GET /api/cashflow
+         *
+         * Ricerca paginata, filtrabile e ordinabile dei movimenti di cashflow.
+         * Query params:
+         *   page, size, conto, tipo, anno, mese, categoria, q, sortBy, sortDir
+         */
+        get {
+            val page = call.request.queryParameters["page"]?.toIntOrNull() ?: 1
+            val size = call.request.queryParameters["size"]?.toIntOrNull() ?: 50
+            val anno = call.request.queryParameters["anno"]?.toIntOrNull()
+            val mese = call.request.queryParameters["mese"]?.toIntOrNull()
+            val q = call.request.queryParameters["q"]
+            val sortBy = call.request.queryParameters["sortBy"]
+            val sortDir = call.request.queryParameters["sortDir"]
+
+            val conto = call.request.queryParameters["conto"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { ContoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Conto non valido: '$raw'")
+                    )
+            }
+
+            val tipo = call.request.queryParameters["tipo"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { TipoMovimentoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Tipo movimento non valido: '$raw'")
+                    )
+            }
+
+            val categoria = call.request.queryParameters["categoria"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { CategoriaSpesaEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Categoria spesa non valida: '$raw'")
+                    )
+            }
+
+            val result = cashFlowService.searchCashFlow(
+                page = page,
+                size = size,
+                conto = conto,
+                tipo = tipo,
+                anno = anno,
+                mese = mese,
+                categoria = categoria,
+                searchQuery = q,
+                sortBy = sortBy,
+                sortDir = sortDir
+            )
+            call.respond(result)
+        }
+
+        /**
+         * POST /api/cashflow
+         * Inserimento manuale di una singola riga di cashflow.
+         */
+        post {
+            val dto = call.receive<CreateCashFlowDto>()
+            val created = cashFlowService.createCashFlow(dto)
+            call.respond(HttpStatusCode.Created, created)
+        }
+
+        /**
+         * PUT /api/cashflow/{id}
+         * Modifica di una riga di cashflow esistente (es. correzione categoria AI).
+         */
+        put("/{id}") {
+            val id = call.parameters["id"]?.toIntOrNull()
+                ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid id"))
+            val dto = call.receive<UpdateCashFlowDto>()
+            val updated = cashFlowService.updateCashFlow(id, dto)
+            call.respond(HttpStatusCode.OK, updated)
+        }
+
+        /**
+         * DELETE /api/cashflow/{id}
+         * Eliminazione di una riga di cashflow per id.
+         */
+        delete("/{id}") {
+            val id = call.parameters["id"]?.toIntOrNull()
+                ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid id"))
+            cashFlowService.deleteCashFlow(id)
+            call.respond(HttpStatusCode.NoContent)
+        }
+
+        /**
+         * GET /api/cashflow/summary
+         * Restituisce totali (entrate, uscite, trasferimenti, netto), breakdown per categoria
+         * e trend mensile per i grafici.
+         */
+        get("/summary") {
+            val anno = call.request.queryParameters["anno"]?.toIntOrNull()
+            val mese = call.request.queryParameters["mese"]?.toIntOrNull()
+
+            val conto = call.request.queryParameters["conto"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { ContoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Conto non valido: '$raw'")
+                    )
+            }
+
+            val categoria = call.request.queryParameters["categoria"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { CategoriaSpesaEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Categoria spesa non valida: '$raw'")
+                    )
+            }
+
+            val tipo = call.request.queryParameters["tipo"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { TipoMovimentoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Tipo movimento non valido: '$raw'")
+                    )
+            }
+
+            val summary = cashFlowService.getSummary(
+                anno = anno,
+                mese = mese,
+                conto = conto,
+                categoria = categoria,
+                tipo = tipo
+            )
+            call.respond(summary)
+        }
+
+        /**
+         * GET /api/cashflow/enums
+         * Espone tutti i valori configurati per popolare dropdown e filtri lato frontend.
+         */
+        get("/enums") {
+            call.respond(
+                FinanceEnumsDto(
+                    conti = ContoEnum.entries,
+                    categorieConto = CategoriaContoEnum.entries,
+                    categorieSpesa = CategoriaSpesaEnum.entries,
+                    tipiMovimento = TipoMovimentoEnum.entries
+                )
+            )
+        }
 
         /**
          * POST /api/cashflow/upload
@@ -17,9 +172,6 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
          * Accetta un multipart/form-data con:
          *   - conto: nome del conto (es. REVOLUT, UNICREDIT)
          *   - file: file CSV esportato dalla banca
-         *
-         * Il servizio parsa il CSV, chiama Gemini per classificare le transazioni
-         * e le salva nel DB nella categoria corretta.
          */
         post("/upload") {
             val multipart = call.receiveMultipart()
@@ -51,31 +203,27 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
             val bytes = fileContent
 
             if (contoStr.isNullOrBlank() || bytes == null) {
+                logger.warn("CSV upload rejected: missing conto or file")
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    "Devi specificare il campo 'conto' e allegare un 'file' CSV"
+                    mapOf("error" to "Devi specificare il campo 'conto' e allegare un 'file' CSV")
                 )
                 return@post
             }
 
             val conto = runCatching { ContoEnum.valueOf(contoStr.uppercase()) }.getOrNull()
             if (conto == null) {
+                logger.warn("CSV upload rejected: invalid conto={}", contoStr)
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    "Conto non valido: '$contoStr'. Valori accettati: ${ContoEnum.entries.joinToString()}"
+                    mapOf("error" to "Conto non valido: '$contoStr'. Valori accettati: ${ContoEnum.entries.joinToString()}")
                 )
                 return@post
             }
 
-            try {
-                cashFlowService.processCsv(bytes, conto)
-                call.respond(HttpStatusCode.Created, "CSV elaborato con successo")
-            } catch (e: Exception) {
-                call.respond(
-                    HttpStatusCode.InternalServerError,
-                    "Errore durante l'elaborazione del CSV: ${e.message}"
-                )
-            }
+            logger.info("Processing CSV upload conto={} sizeBytes={}", conto, bytes.size)
+            val result = cashFlowService.processCsv(bytes, conto)
+            call.respond(HttpStatusCode.Created, result)
         }
     }
 }

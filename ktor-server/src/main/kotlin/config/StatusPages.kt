@@ -1,9 +1,11 @@
 package config
 
 import Exception.AlreadyExistsException
+import Exception.ExternalServiceError
 import Exception.ValidationException
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.NotFoundException
 import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.request.httpMethod
@@ -34,6 +36,27 @@ fun Application.configureStatusPages() {
             call.respond(
                 HttpStatusCode.UnprocessableEntity,
                 mapOf("error" to (cause.message ?: "Validation error"))
+            )
+        }
+        exception<BadRequestException> { call, cause ->
+            logger.warn("BadRequestException: {}", cause.message)
+            call.respond(
+                HttpStatusCode.BadRequest,
+                mapOf("error" to (cause.message ?: "Invalid request payload"))
+            )
+        }
+        exception<IllegalArgumentException> { call, cause ->
+            logger.warn("IllegalArgumentException: {}", cause.message)
+            call.respond(
+                HttpStatusCode.BadRequest,
+                mapOf("error" to (cause.message ?: "Invalid argument"))
+            )
+        }
+        exception<ExternalServiceError> { call, cause ->
+            logger.error("ExternalServiceError: {}", cause.message, cause)
+            call.respond(
+                HttpStatusCode.BadGateway,
+                mapOf("error" to (cause.message ?: "External AI service error"))
             )
         }
         exception<Throwable> { call, cause ->

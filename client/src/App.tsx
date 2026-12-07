@@ -8,6 +8,7 @@ import ListDetail from "./pages/ListDetail";
 import RecipeNew from "./pages/RecipeNew";
 import Recipes from "./pages/Recipes";
 import RecipeDetail from "./pages/RecipeDetail";
+import Finanze from "./pages/Finanze";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="spesa/ricette/nuova" element={<RecipeNew />} />
         <Route path="spesa/ricette" element={<Recipes />} />
         <Route path="spesa/ricette/:id" element={<RecipeDetail />} />
+        <Route path="finanze" element={<Finanze />} />
         <Route path="*" element={<p>Pagina non trovata</p>} />
       </Route>
     </Routes>

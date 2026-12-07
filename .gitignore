@@ -1,0 +1,26 @@
+# OS & Editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Secrets & local configs (NEVER commit!)
+**/.env
+**/.env.*
+!**/.env.example
+**/application-local.yaml
+
+# Frontend (Vite / React)
+client/node_modules/
+client/dist/
+*.tsbuildinfo
+
+# Backend (Gradle / Kotlin / SQLite)
+ktor-server/build/
+ktor-server/.gradle/
+ktor-server/.kotlin/
+ktor-server/data/
+ktor-server/ktor-server/
+*.db
+*.db-journal
+*.db-wal

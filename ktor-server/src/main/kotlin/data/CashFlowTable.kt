@@ -22,4 +22,5 @@ object CashFlowTable : IntIdTable("cash_flow") {
     val importoAssoluto = double("importo_assoluto").check { it greaterEq 0.0 }
     val anno = integer("anno")
     val mese = integer("mese")
+    val externalHash = varchar("external_hash", 64).nullable().uniqueIndex()
 }
