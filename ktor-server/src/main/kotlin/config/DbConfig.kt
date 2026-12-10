@@ -134,6 +134,14 @@ object DatabaseFactory {
         val queryParams = uri.rawQuery
             ?.split("&")
             ?.filter { it.isNotBlank() }
+            ?.map { param ->
+                // pgJDBC usa camelCase `channelBinding` anziché `channel_binding` (libpq/Neon)
+                if (param.startsWith("channel_binding=", ignoreCase = true)) {
+                    "channelBinding=" + param.substringAfter("=")
+                } else {
+                    param
+                }
+            }
             ?.toMutableList()
             ?: mutableListOf()
 

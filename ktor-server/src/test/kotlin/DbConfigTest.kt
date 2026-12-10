@@ -18,7 +18,7 @@ class DbConfigTest {
         val parsed = DatabaseFactory.parsePostgresUrl(neonUrl, fallbackUser = null, fallbackPassword = null)
 
         assertEquals(
-            "jdbc:postgresql://ep-cool-pine-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+            "jdbc:postgresql://ep-cool-pine-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require",
             parsed.jdbcUrl
         )
         assertEquals("neondb_owner", parsed.username)
