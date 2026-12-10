@@ -1,4 +1,7 @@
 import type {
+  AuthResponse,
+  AuthStatus,
+  AuthUser,
   BalanceItem,
   BalanceSummary,
   CalculateBalanceInput,
@@ -29,6 +32,39 @@ function normalizeBaseUrl(raw?: string): string {
 }
 
 const BASE = normalizeBaseUrl(import.meta.env.VITE_API_URL);
+const TOKEN_KEY = "pa_auth_token";
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  unauthorizedHandler = fn;
+}
+
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
+  const token = getAuthToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 function qs(params: Record<string, string | number | undefined | null>): string {
   const sp = new URLSearchParams();
@@ -45,7 +81,8 @@ async function req<T>(
   path: string,
   method = "GET",
   body?: unknown,
-  timeoutMs = 65000
+  timeoutMs = 65000,
+  skipAuthLogout = false
 ): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -54,7 +91,9 @@ async function req<T>(
       method,
       signal: ctrl.signal,
       credentials: "omit",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: authHeaders(
+        body !== undefined ? { "Content-Type": "application/json" } : undefined
+      ),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
@@ -69,6 +108,10 @@ async function req<T>(
     }
 
     if (!r.ok) {
+      if (r.status === 401 && !skipAuthLogout) {
+        setAuthToken(null);
+        unauthorizedHandler?.();
+      }
       const msg =
         (typeof j?.error === "string" && j.error) ||
         (typeof j?.message === "string" && j.message) ||
@@ -77,7 +120,6 @@ async function req<T>(
       throw new Error(msg);
     }
 
-    // Compatibilità sia con JSON diretto (Ktor) che eventuale wrapper { data }
     if (j && typeof j === "object" && "success" in j && "data" in j) {
       return j.data as T;
     }
@@ -107,6 +149,7 @@ async function uploadForm<T>(
       method: "POST",
       signal: ctrl.signal,
       credentials: "omit",
+      headers: authHeaders(),
       body: formData,
     });
     const text = await r.text();
@@ -117,6 +160,10 @@ async function uploadForm<T>(
       j = null;
     }
     if (!r.ok) {
+      if (r.status === 401) {
+        setAuthToken(null);
+        unauthorizedHandler?.();
+      }
       const msg =
         (typeof j?.error === "string" && j.error) ||
         (typeof j?.message === "string" && j.message) ||
@@ -142,7 +189,6 @@ async function uploadForm<T>(
 const normUnit = (u: unknown): Unit => (u === "pz" ? "pz" : "g");
 
 const normList = (l: any): ShoppingList => {
-  // Ktor ShoppingDto: { id, name, items: [{ id, ingredient: { id, name, ... }, quantity, unityOfMeasure, default, checked }] }
   if (Array.isArray(l?.items)) {
     const items = l.items.map((it: any) => ({
       ingredientId: it.ingredient?.id ?? it.ingredientId ?? it.id,
@@ -160,7 +206,6 @@ const normList = (l: any): ShoppingList => {
       items,
     };
   }
-  // Fallback legacy format
   return {
     id: l.id,
     name: l.name,
@@ -191,7 +236,6 @@ const normMeal = (m: any): Meal => ({
   cookingTime: m.cookingTime,
   preparation: m.preparation,
   ingredients: (m.ingredients ?? []).map((i: any) => {
-    // Ktor MealIngredientDto: { ingredient: { id, name, ... }, unityOfMeasure, quantity }
     if (i.ingredient) {
       return {
         ingredientId: i.ingredient.id,
@@ -256,6 +300,16 @@ export interface BalanceQueryParams {
 }
 
 export const api = {
+  // ── Autenticazione ────────────────────────────────────────────────────────
+  authStatus: () => req<AuthStatus>("/api/auth/status", "GET", undefined, 65000, true),
+  authSetup: (body: { username: string; password: string; displayName: string }) =>
+    req<AuthResponse>("/api/auth/setup", "POST", body, 65000, true),
+  authLogin: (body: { username: string; password: string }) =>
+    req<AuthResponse>("/api/auth/login", "POST", body, 65000, true),
+  authMe: () => req<AuthUser>("/api/auth/me", "GET", undefined, 65000, true),
+  authChangePassword: (body: { currentPassword: string; newPassword: string }) =>
+    req<{ status: string }>("/api/auth/change-password", "POST", body, 65000, true),
+
   // ── Shopping ──────────────────────────────────────────────────────────────
   lists: async () => (await req<unknown[]>("/shopping")).map(normList),
   list: async (id: number) => normList(await req(`/shopping/${id}`)),
@@ -313,7 +367,7 @@ export const api = {
           description: b.description ?? "",
           ingredients: b.ingredients.map((g) => g.name),
         },
-        60000
+        65000
       )
     ),
   updateMeal: async (id: number, b: Omit<Meal, "id">) =>
@@ -372,7 +426,6 @@ export const api = {
     req<BalanceItem>("/api/balance/calculate", "POST", body),
 };
 
-/** Riusa l'ingrediente se esiste già (il nome è univoco), altrimenti lo crea. */
 export async function ensureIngredient(name: string, isDefault = false): Promise<Ingredient> {
   const found = (await api.ingredients()).find(
     (i) => i.name.trim().toLowerCase() === name.trim().toLowerCase()
@@ -382,7 +435,6 @@ export async function ensureIngredient(name: string, isDefault = false): Promise
   return found;
 }
 
-/** Aggiunge alla lista; se l'ingrediente c'è già con la stessa unità somma le quantità. */
 export async function addToList(
   list: ShoppingList,
   ing: { id: number; name: string },

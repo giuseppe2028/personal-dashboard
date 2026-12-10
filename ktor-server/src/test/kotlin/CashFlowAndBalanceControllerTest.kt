@@ -246,10 +246,12 @@ class CashFlowAndBalanceControllerTest {
     }
 
     @Test
-    fun `default application module starts cleanly with DI and exposes cashflow and balance routes`() = testApplication {
+    fun `default application module starts cleanly with DI and protects cashflow and balance routes`() = testApplication {
         configure()
-        assertEquals(HttpStatusCode.OK, client.get("/api/cashflow/enums").status)
-        assertEquals(HttpStatusCode.OK, client.get("/api/cashflow").status)
-        assertEquals(HttpStatusCode.OK, client.get("/api/balance/summary").status)
+        assertEquals(HttpStatusCode.OK, client.get("/health").status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/auth/status").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/cashflow/enums").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/cashflow").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/balance/summary").status)
     }
 }

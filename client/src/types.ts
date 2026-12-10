@@ -1,5 +1,20 @@
 export type Unit = "g" | "pz";
 
+export interface AuthUser {
+  id: number;
+  username: string;
+  displayName: string;
+}
+
+export interface AuthStatus {
+  initialized: boolean;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+}
+
 export interface ListItem {
   ingredientId: number;
   name: string;

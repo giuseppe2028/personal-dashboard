@@ -13,6 +13,8 @@ services:
         sync: false # Incolla qui la connection string di Neon (postgresql://...)
       - key: OPENROUTER_API_KEY
         sync: false # Incolla qui la tua chiave API OpenRouter
+      - key: JWT_SECRET
+        generateValue: true # Generato automaticamente da Render (crittograficamente sicuro)
       - key: AI_MODEL
         value: google/gemini-2.5-flash
       - key: ALLOW_RENDER_ORIGINS

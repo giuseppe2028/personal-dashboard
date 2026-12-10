@@ -2,6 +2,9 @@ package config
 
 import Exception.AlreadyExistsException
 import Exception.ExternalServiceError
+import Exception.ForbiddenException
+import Exception.TooManyRequestsException
+import Exception.UnauthorizedException
 import Exception.ValidationException
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -36,6 +39,27 @@ fun Application.configureStatusPages() {
             call.respond(
                 HttpStatusCode.UnprocessableEntity,
                 mapOf("error" to (cause.message ?: "Validation error"))
+            )
+        }
+        exception<UnauthorizedException> { call, cause ->
+            logger.warn("UnauthorizedException: {}", cause.message)
+            call.respond(
+                HttpStatusCode.Unauthorized,
+                mapOf("error" to (cause.message ?: "Unauthorized"))
+            )
+        }
+        exception<ForbiddenException> { call, cause ->
+            logger.warn("ForbiddenException: {}", cause.message)
+            call.respond(
+                HttpStatusCode.Forbidden,
+                mapOf("error" to (cause.message ?: "Forbidden"))
+            )
+        }
+        exception<TooManyRequestsException> { call, cause ->
+            logger.warn("TooManyRequestsException: {}", cause.message)
+            call.respond(
+                HttpStatusCode.TooManyRequests,
+                mapOf("error" to (cause.message ?: "Too many requests"))
             )
         }
         exception<BadRequestException> { call, cause ->

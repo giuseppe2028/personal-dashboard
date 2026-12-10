@@ -7,6 +7,7 @@ import data.MealIngredientTable
 import data.MealTable
 import data.ShoppingIngredientTable
 import data.ShoppingTable
+import data.UserTable
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -32,6 +33,7 @@ object TestDb {
                 ShoppingIngredientTable,
                 CashFlowTable,
                 BalanceTable,
+                UserTable,
             )
         }
         return db

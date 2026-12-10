@@ -12,11 +12,15 @@ RUN ./gradlew dependencies --no-daemon || true
 COPY src ./src
 RUN ./gradlew installDist --no-daemon -x test
 
-# ── Stage 2: Lightweight JRE runtime tuned for Render Free (512 MB RAM) ───────
+# ── Stage 2: Lightweight non-root JRE runtime tuned for Render Free (512 MB) ──
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-COPY --from=builder /app/build/install/ktor-server ./
+RUN useradd --system --create-home --shell /usr/sbin/nologin appuser
+
+COPY --from=builder --chown=appuser:appuser /app/build/install/ktor-server ./
+
+USER appuser
 
 ENV PORT=8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=70.0 -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"

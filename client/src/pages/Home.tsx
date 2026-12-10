@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import { Hand, ShoppingBasket, Wallet } from "lucide-react";
+import { useAuth } from "../auth";
 import { btn, btnMain } from "../components/ui";
 
-const name = localStorage.getItem("userName") ?? "Giuseppe";
-
 export default function Home() {
+  const { user } = useAuth();
+  const name = user?.displayName || user?.username || "Giuseppe";
+
   return (
     <section className="relative flex min-h-[65vh] flex-col items-center justify-center gap-5 overflow-hidden rounded-[2rem] text-center">
       <div aria-hidden className="absolute -left-10 top-4 size-48 rounded-full bg-basil/50 blur-3xl" />

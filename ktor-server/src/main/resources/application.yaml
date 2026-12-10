@@ -8,3 +8,8 @@ ktor:
 ai:
   model: "$AI_MODEL:google/gemini-2.5-flash"
   apiKey: "$OPENROUTER_API_KEY:"
+jwt:
+  secret: "$JWT_SECRET:dev-only-jwt-secret-change-in-production-32chars"
+  issuer: "personal-assistant"
+  audience: "personal-assistant-users"
+  realm: "personal-assistant"

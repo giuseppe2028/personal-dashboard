@@ -8,11 +8,10 @@ import kotlin.test.*
 class ServerTest {
 
     @Test
-    fun `test meals endpoint`() = testApplication {
-        // loads default configuration
+    fun `unauthenticated meals endpoint returns 401 and public health returns 200`() = testApplication {
         configure()
-        // verify meals endpoint returns 200
-        assertEquals(HttpStatusCode.OK, client.get("/meals").status)
+        assertEquals(HttpStatusCode.OK, client.get("/health").status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/auth/status").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/meals").status)
     }
-
 }

@@ -9,6 +9,7 @@ import data.MealIngredientTable
 import data.MealTable
 import data.ShoppingIngredientTable
 import data.ShoppingTable
+import data.UserTable
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -45,6 +46,7 @@ object DatabaseFactory {
             SchemaUtils.create(ShoppingIngredientTable)
             SchemaUtils.create(CashFlowTable)
             SchemaUtils.create(BalanceTable)
+            SchemaUtils.create(UserTable)
         }
 
         return database
