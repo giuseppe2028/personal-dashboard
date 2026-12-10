@@ -1,5 +1,5 @@
 services:
-  # ── 1. Backend Ktor (Java 21 via Docker) — Free Tier (0 €, no credit card) ──
+  # ── 1. Backend Ktor (Java 21 via Docker) — Free Tier (0 €, HTTPS nativo) ────
   - type: web
     name: personal-assistant-api
     runtime: docker
@@ -10,17 +10,19 @@ services:
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
-        sync: false # Incolla qui la connection string di Neon (postgresql://...)
+        sync: false # Connection string di Neon (postgresql://...?sslmode=require)
       - key: OPENROUTER_API_KEY
-        sync: false # Incolla qui la tua chiave API OpenRouter
+        sync: false # Chiave API OpenRouter (imposta un budget cap mensile su OpenRouter!)
       - key: JWT_SECRET
-        generateValue: true # Generato automaticamente da Render (crittograficamente sicuro)
+        generateValue: true # Segreto crittografico casuale generato da Render
       - key: AI_MODEL
         value: google/gemini-2.5-flash
-      - key: ALLOW_RENDER_ORIGINS
+      - key: FORCE_HTTPS
         value: "true"
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://personal-assistant-web.onrender.com
 
-  # ── 2. Frontend React + Vite (Static Site) — Free Tier (0 €, no sleep) ──────
+  # ── 2. Frontend React + Vite (Static Site) — Free Tier (HTTPS + Headers) ────
   - type: web
     name: personal-assistant-web
     runtime: static
@@ -33,6 +35,25 @@ services:
           type: web
           name: personal-assistant-api
           property: host
+    headers:
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains; preload
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin
     routes:
       - type: rewrite
         source: /*

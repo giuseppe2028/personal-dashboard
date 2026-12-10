@@ -26,8 +26,14 @@ import type {
 function normalizeBaseUrl(raw?: string): string {
   const val = (raw ?? "").trim();
   if (!val) return "http://localhost:8080";
-  const withScheme =
-    val.startsWith("http://") || val.startsWith("https://") ? val : `https://${val}`;
+  const isLocal = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:|\/|$)/i.test(val);
+  let withScheme: string;
+  if (val.startsWith("http://") || val.startsWith("https://")) {
+    // Forza HTTPS su qualsiasi host remoto non-localhost
+    withScheme = !isLocal && val.startsWith("http://") ? "https://" + val.slice(7) : val;
+  } else {
+    withScheme = `${isLocal ? "http" : "https"}://${val}`;
+  }
   return withScheme.replace(/\/$/, "");
 }
 
@@ -307,8 +313,9 @@ export const api = {
   authLogin: (body: { username: string; password: string }) =>
     req<AuthResponse>("/api/auth/login", "POST", body, 65000, true),
   authMe: () => req<AuthUser>("/api/auth/me", "GET", undefined, 65000, true),
+  authLogout: () => req<{ status: string }>("/api/auth/logout", "POST", undefined, 15000, true),
   authChangePassword: (body: { currentPassword: string; newPassword: string }) =>
-    req<{ status: string }>("/api/auth/change-password", "POST", body, 65000, true),
+    req<AuthResponse>("/api/auth/change-password", "POST", body, 65000, true),
 
   // ── Shopping ──────────────────────────────────────────────────────────────
   lists: async () => (await req<unknown[]>("/shopping")).map(normList),

@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory
 import service.CashFlowService
 
 private val logger = LoggerFactory.getLogger("controller.CashFlowController")
+private const val MAX_CSV_BYTES = 5 * 1024 * 1024 // 5 MB max
 
 fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
     route("/api/cashflow") {
@@ -202,11 +203,20 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
             val contoStr = contoRicevuto?.trim()
             val bytes = fileContent
 
-            if (contoStr.isNullOrBlank() || bytes == null) {
-                logger.warn("CSV upload rejected: missing conto or file")
+            if (contoStr.isNullOrBlank() || bytes == null || bytes.isEmpty()) {
+                logger.warn("CSV upload rejected: missing conto or empty file")
                 call.respond(
                     HttpStatusCode.BadRequest,
-                    mapOf("error" to "Devi specificare il campo 'conto' e allegare un 'file' CSV")
+                    mapOf("error" to "Devi specificare il campo 'conto' e allegare un 'file' CSV non vuoto")
+                )
+                return@post
+            }
+
+            if (bytes.size > MAX_CSV_BYTES) {
+                logger.warn("CSV upload rejected: file too large sizeBytes={}", bytes.size)
+                call.respond(
+                    HttpStatusCode.PayloadTooLarge,
+                    mapOf("error" to "Il file CSV supera il limite massimo di 5 MB")
                 )
                 return@post
             }

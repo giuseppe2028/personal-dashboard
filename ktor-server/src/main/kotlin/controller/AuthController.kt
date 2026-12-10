@@ -21,28 +21,16 @@ import service.AuthService
  */
 fun Route.authPublicRoutes(authService: AuthService) {
     route("/api/auth") {
-        /**
-         * GET /api/auth/status
-         * Ritorna se l'app ha già un account configurato (initialized: true/false).
-         */
         get("/status") {
             call.respond(authService.getStatus())
         }
 
-        /**
-         * POST /api/auth/setup
-         * Crea il primo (e unico) account amministratore. Si disabilita automaticamente dopo il primo utente.
-         */
         post("/setup") {
             val req = call.receive<SetupRequestDto>()
             val result = authService.setupFirstAdmin(req)
             call.respond(HttpStatusCode.Created, result)
         }
 
-        /**
-         * POST /api/auth/login
-         * Verifica username + password (BCrypt) con rate-limiting e restituisce il JWT.
-         */
         post("/login") {
             val req = call.receive<LoginRequestDto>()
             val forwardedFor = call.request.headers["X-Forwarded-For"]
@@ -58,7 +46,7 @@ fun Route.authPublicRoutes(authService: AuthService) {
 }
 
 /**
- * Rotte di autenticazione protette (richiedono JWT valido).
+ * Rotte di autenticazione protette (richiedono JWT valido e non revocato).
  */
 fun Route.authProtectedRoutes(authService: AuthService) {
     route("/api/auth") {
@@ -70,14 +58,31 @@ fun Route.authProtectedRoutes(authService: AuthService) {
             call.respond(authService.getCurrentUser(userId))
         }
 
+        /**
+         * POST /api/auth/logout
+         * Revoca istantaneamente lato server tutti i token emessi per l'utente.
+         */
+        post("/logout") {
+            val principal = call.principal<JWTPrincipal>()
+                ?: throw UnauthorizedException("Token non valido")
+            val userId = principal.payload.getClaim("userId").asInt()
+                ?: throw UnauthorizedException("Token non valido")
+            authService.logoutAll(userId)
+            call.respond(HttpStatusCode.OK, mapOf("status" to "logged_out"))
+        }
+
+        /**
+         * POST /api/auth/change-password
+         * Cambia password, revoca tutte le vecchie sessioni e restituisce un nuovo JWT.
+         */
         post("/change-password") {
             val principal = call.principal<JWTPrincipal>()
                 ?: throw UnauthorizedException("Token non valido")
             val userId = principal.payload.getClaim("userId").asInt()
                 ?: throw UnauthorizedException("Token non valido")
             val req = call.receive<ChangePasswordRequestDto>()
-            authService.changePassword(userId, req)
-            call.respond(HttpStatusCode.OK, mapOf("status" to "password_updated"))
+            val refreshed = authService.changePassword(userId, req)
+            call.respond(HttpStatusCode.OK, refreshed)
         }
     }
 }

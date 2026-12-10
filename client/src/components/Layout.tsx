@@ -13,7 +13,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { api } from "../api";
+import { api, setAuthToken } from "../api";
 import { useAuth } from "../auth";
 import { btnMain, btnSoft, inp, ToastProvider, useToast } from "./ui";
 import InstallButton from "./InstallButton";
@@ -35,16 +35,19 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      return toast("La nuova password deve avere almeno 8 caratteri", "err");
+    if (newPassword.length < 10 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      return toast("Minimo 10 caratteri con almeno una lettera e un numero", "err");
     }
     if (newPassword !== confirm) {
       return toast("Le nuove password non coincidono", "err");
     }
     setBusy(true);
     try {
-      await api.authChangePassword({ currentPassword, newPassword });
-      toast("Password aggiornata con successo");
+      const refreshed = await api.authChangePassword({ currentPassword, newPassword });
+      if (refreshed?.token) {
+        setAuthToken(refreshed.token);
+      }
+      toast("Password aggiornata e altre sessioni revocate");
       onClose();
     } catch (err) {
       toast((err as Error).message, "err");
@@ -81,7 +84,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             />
           </label>
           <label className="block text-sm font-semibold">
-            Nuova password (min. 8 caratteri)
+            Nuova password (min. 10 caratteri, lettere + numeri)
             <input
               className={`${inp} mt-1`}
               type="password"

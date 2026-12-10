@@ -25,9 +25,10 @@ class AuthService(
 ) {
     companion object {
         const val DEFAULT_BCRYPT_ROUNDS = 12
-        const val MIN_PASSWORD_LENGTH = 8
+        const val MIN_PASSWORD_LENGTH = 10
         const val MAX_FAILED_ATTEMPTS = 5
         const val WINDOW_MS = 15L * 60 * 1000 // 15 minuti
+        private const val MAX_TRACKED_KEYS = 2_000
         private val USERNAME_REGEX = Regex("^[a-zA-Z0-9._-]{3,32}$")
 
         // Hash fittizio per eseguire comunque BCrypt.checkpw quando l'utente non esiste (mitiga timing enumeration)
@@ -81,8 +82,8 @@ class AuthService(
             ?: throw ForbiddenException("Setup già completato: la registrazione pubblica è disabilitata")
 
         logger.info("Initial admin account created via setup username={}", normalizedUsername)
-        val userDto = transaction { created.toDto() }
-        val token = jwtConfig.generateToken(userDto.id, userDto.username)
+        val (userDto, tokenVersion) = transaction { created.toDto() to created.tokenVersion }
+        val token = jwtConfig.generateToken(userDto.id, userDto.username, tokenVersion)
         return AuthResponseDto(token = token, user = userDto)
     }
 
@@ -98,7 +99,6 @@ class AuthService(
 
         val user = userRepository.findByUsername(normalizedUsername)
         if (user == null) {
-            // Timing defense
             runCatching { BCrypt.checkpw(request.password, DUMMY_HASH) }
             recordFailure(rateKey)
             logger.warn("Login failed: unknown username={} client={}", normalizedUsername, clientKey)
@@ -113,8 +113,8 @@ class AuthService(
         }
 
         failedAttempts.remove(rateKey)
-        val userDto = transaction { user.toDto() }
-        val token = jwtConfig.generateToken(userDto.id, userDto.username)
+        val (userDto, tokenVersion) = transaction { user.toDto() to user.tokenVersion }
+        val token = jwtConfig.generateToken(userDto.id, userDto.username, tokenVersion)
         logger.info("Login succeeded username={}", userDto.username)
         return AuthResponseDto(token = token, user = userDto)
     }
@@ -125,8 +125,24 @@ class AuthService(
         user.toDto()
     }
 
-    fun changePassword(userId: Int, request: ChangePasswordRequestDto) {
+    /**
+     * Revoca istantaneamente tutti i JWT emessi finora per questo utente.
+     */
+    fun logoutAll(userId: Int) {
+        userRepository.incrementTokenVersion(userId)
+            ?: throw UnauthorizedException("Utente non valido")
+        logger.info("Revoked all active sessions for userId={}", userId)
+    }
+
+    /**
+     * Cambia password, revoca tutti i vecchi token e rilascia un nuovo JWT per la sessione corrente.
+     */
+    fun changePassword(userId: Int, request: ChangePasswordRequestDto): AuthResponseDto {
         validatePassword(request.newPassword)
+        if (request.newPassword == request.currentPassword) {
+            throw ValidationException("La nuova password deve essere diversa da quella attuale")
+        }
+
         val user = userRepository.findById(userId)
             ?: throw UnauthorizedException("Utente non valido")
 
@@ -139,8 +155,13 @@ class AuthService(
         }
 
         val newHash = BCrypt.hashpw(request.newPassword, BCrypt.gensalt(bcryptRounds))
-        userRepository.updatePasswordHash(userId, newHash)
-        logger.info("Password changed successfully for userId={}", userId)
+        val updated = userRepository.updatePasswordAndRevokeTokens(userId, newHash)
+            ?: throw UnauthorizedException("Utente non valido")
+
+        val (userDto, newVersion) = transaction { updated.toDto() to updated.tokenVersion }
+        val freshToken = jwtConfig.generateToken(userDto.id, userDto.username, newVersion)
+        logger.info("Password changed and previous sessions revoked for userId={}", userId)
+        return AuthResponseDto(token = freshToken, user = userDto)
     }
 
     private fun validateUsername(username: String) {
@@ -155,6 +176,11 @@ class AuthService(
         }
         if (password.length > 128) {
             throw ValidationException("La password non può superare 128 caratteri")
+        }
+        val hasLetter = password.any { it.isLetter() }
+        val hasDigit = password.any { it.isDigit() }
+        if (!hasLetter || !hasDigit) {
+            throw ValidationException("La password deve contenere almeno una lettera e un numero")
         }
     }
 
@@ -171,6 +197,9 @@ class AuthService(
 
     private fun recordFailure(key: String) {
         val now = System.currentTimeMillis()
+        if (failedAttempts.size > MAX_TRACKED_KEYS) {
+            failedAttempts.clear()
+        }
         val list = failedAttempts.computeIfAbsent(key) { mutableListOf() }
         synchronized(list) {
             list.removeIf { now - it > WINDOW_MS }

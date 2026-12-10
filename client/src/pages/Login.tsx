@@ -18,8 +18,8 @@ export default function Login() {
     setError(null);
 
     if (!initialized) {
-      if (password.length < 8) {
-        return setError("La password deve avere almeno 8 caratteri.");
+      if (password.length < 10 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+        return setError("La password deve avere almeno 10 caratteri, con almeno una lettera e un numero.");
       }
       if (password !== confirm) {
         return setError("Le due password non coincidono.");
@@ -106,7 +106,7 @@ export default function Login() {
                 type={showPass ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={initialized ? "••••••••" : "Minimo 8 caratteri"}
+                placeholder={initialized ? "••••••••" : "Min. 10 caratteri (lettere + numeri)"}
                 autoComplete={initialized ? "current-password" : "new-password"}
                 required
               />

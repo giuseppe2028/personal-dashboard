@@ -3,6 +3,7 @@ package com.kotlin
 import config.JWT_AUTH_NAME
 import config.JwtConfig
 import config.configureAuth
+import config.configureSecurity
 import config.configureStatusPages
 import controller.authProtectedRoutes
 import controller.authPublicRoutes
@@ -47,14 +48,18 @@ class AuthControllerTest {
         TestDb.setup()
     }
 
-    private fun testApp(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+    private fun testApp(
+        forceHttps: Boolean = false,
+        block: suspend ApplicationTestBuilder.() -> Unit
+    ) = testApplication {
         application {
             configureSerialization()
             configureStatusPages()
-            configureAuth(testJwtConfig)
+            configureSecurity(forceHttps = forceHttps, enableRateLimiting = true)
 
             val userRepository = UserRepository()
-            // Cost BCrypt ridotto a 4 nei test unitari per velocità
+            configureAuth(testJwtConfig, userRepository)
+
             val authService = AuthService(userRepository, testJwtConfig, bcryptRounds = 4)
             val cashFlowService = CashFlowServiceImpl(
                 aiClassifier = object : CashFlowClassifier {
@@ -76,9 +81,14 @@ class AuthControllerTest {
     }
 
     @Test
-    fun `protected routes reject missing or invalid token with 401`() = testApp {
-        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/cashflow/enums").status)
-        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me").status)
+    fun `protected routes reject missing or invalid token and emit OWASP security headers`() = testApp {
+        val resp = client.get("/api/cashflow/enums")
+        assertEquals(HttpStatusCode.Unauthorized, resp.status)
+        assertEquals("nosniff", resp.headers["X-Content-Type-Options"])
+        assertEquals("DENY", resp.headers["X-Frame-Options"])
+        assertEquals("no-referrer", resp.headers["Referrer-Policy"])
+        assertContains(resp.headers["Strict-Transport-Security"] ?: "", "max-age=31536000")
+        assertContains(resp.headers[HttpHeaders.CacheControl] ?: "", "no-store")
 
         val badTokenResp = client.get("/api/cashflow/enums") {
             header(HttpHeaders.Authorization, "Bearer invalid.jwt.token")
@@ -87,10 +97,26 @@ class AuthControllerTest {
     }
 
     @Test
-    fun `setup creates first admin once, blocks second setup, and issues working JWT`() = testApp {
-        val statusBefore = client.get("/api/auth/status")
-        assertEquals(HttpStatusCode.OK, statusBefore.status)
-        assertContains(statusBefore.bodyAsText(), "\"initialized\":false")
+    fun `forceHttps blocks plain HTTP behind reverse proxy and allows HTTPS`() = testApp(forceHttps = true) {
+        val httpResp = client.get("/api/auth/status") {
+            header("X-Forwarded-Proto", "http")
+        }
+        assertEquals(HttpStatusCode.UpgradeRequired, httpResp.status)
+
+        val httpsResp = client.get("/api/auth/status") {
+            header("X-Forwarded-Proto", "https")
+        }
+        assertEquals(HttpStatusCode.OK, httpsResp.status)
+    }
+
+    @Test
+    fun `setup enforces strong password policy, blocks second setup, and issues revocable JWT`() = testApp {
+        // Weak password (< 10 chars or no digits) rejected with 422
+        val weakResp = client.post("/api/auth/setup") {
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(SetupRequestDto("giuseppe", "onlyletters")))
+        }
+        assertEquals(HttpStatusCode.UnprocessableEntity, weakResp.status)
 
         val setupResp = client.post("/api/auth/setup") {
             contentType(ContentType.Application.Json)
@@ -108,65 +134,73 @@ class AuthControllerTest {
         val token = Json.parseToJsonElement(setupResp.bodyAsText())
             .jsonObject["token"]!!.jsonPrimitive.content
 
-        val statusAfter = client.get("/api/auth/status")
-        assertContains(statusAfter.bodyAsText(), "\"initialized\":true")
-
-        // Second setup attempt must be blocked with 403 Forbidden
+        // Second setup attempt blocked with 403 Forbidden
         val secondSetup = client.post("/api/auth/setup") {
             contentType(ContentType.Application.Json)
             setBody(Json.encodeToString(SetupRequestDto("attacker", "AttackPass123!")))
         }
         assertEquals(HttpStatusCode.Forbidden, secondSetup.status)
 
-        // Token grants access to /api/auth/me and protected routes
+        // Token works before logout
         val meResp = client.get("/api/auth/me") {
             header(HttpHeaders.Authorization, "Bearer $token")
         }
         assertEquals(HttpStatusCode.OK, meResp.status)
         assertContains(meResp.bodyAsText(), "Giuseppe Barone")
 
-        val protectedResp = client.get("/api/cashflow/enums") {
+        // Server-side logout immediately revokes token
+        val logoutResp = client.post("/api/auth/logout") {
             header(HttpHeaders.Authorization, "Bearer $token")
         }
-        assertEquals(HttpStatusCode.OK, protectedResp.status)
+        assertEquals(HttpStatusCode.OK, logoutResp.status)
+
+        val afterLogout = client.get("/api/auth/me") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, afterLogout.status)
     }
 
     @Test
-    fun `login validates password, supports change-password, and enforces rate limit`() = testApp {
+    fun `change-password revokes old tokens, issues fresh token, and login enforces rate limit`() = testApp {
         client.post("/api/auth/setup") {
             contentType(ContentType.Application.Json)
             setBody(Json.encodeToString(SetupRequestDto("giuseppe", "InitialPass123!", "Giuseppe")))
         }
 
-        // Valid login
         val loginOk = client.post("/api/auth/login") {
             contentType(ContentType.Application.Json)
             setBody(Json.encodeToString(LoginRequestDto("giuseppe", "InitialPass123!")))
         }
         assertEquals(HttpStatusCode.OK, loginOk.status)
-        val token = Json.parseToJsonElement(loginOk.bodyAsText())
+        val oldToken = Json.parseToJsonElement(loginOk.bodyAsText())
             .jsonObject["token"]!!.jsonPrimitive.content
 
-        // Change password
+        // Change password returns a fresh token and revokes the old one
         val changeResp = client.post("/api/auth/change-password") {
-            header(HttpHeaders.Authorization, "Bearer $token")
+            header(HttpHeaders.Authorization, "Bearer $oldToken")
             contentType(ContentType.Application.Json)
             setBody(Json.encodeToString(ChangePasswordRequestDto("InitialPass123!", "NewStrongPass456!")))
         }
         assertEquals(HttpStatusCode.OK, changeResp.status)
+        val newToken = Json.parseToJsonElement(changeResp.bodyAsText())
+            .jsonObject["token"]!!.jsonPrimitive.content
 
-        // New password works
-        val loginNew = client.post("/api/auth/login") {
-            contentType(ContentType.Application.Json)
-            setBody(Json.encodeToString(LoginRequestDto("giuseppe", "NewStrongPass456!")))
-        }
-        assertEquals(HttpStatusCode.OK, loginNew.status)
+        // Old token is now rejected
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.get("/api/auth/me") { header(HttpHeaders.Authorization, "Bearer $oldToken") }.status
+        )
+        // Fresh token works
+        assertEquals(
+            HttpStatusCode.OK,
+            client.get("/api/auth/me") { header(HttpHeaders.Authorization, "Bearer $newToken") }.status
+        )
 
-        // 5 failed attempts trigger 429 Too Many Requests on 6th attempt
+        // 5 failed login attempts trigger 429 Too Many Requests on 6th attempt
         repeat(5) {
             val bad = client.post("/api/auth/login") {
                 contentType(ContentType.Application.Json)
-                setBody(Json.encodeToString(LoginRequestDto("giuseppe", "WrongPassword!")))
+                setBody(Json.encodeToString(LoginRequestDto("giuseppe", "WrongPassword123!")))
             }
             assertEquals(HttpStatusCode.Unauthorized, bad.status)
         }

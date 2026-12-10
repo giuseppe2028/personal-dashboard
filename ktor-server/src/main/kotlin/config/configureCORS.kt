@@ -9,13 +9,18 @@ import java.net.URI
 
 fun Application.configureCORS() {
     install(CORS) {
-        // Sviluppo locale (Vite)
-        allowHost("localhost:5173", schemes = listOf("http"))
-        allowHost("localhost:5174", schemes = listOf("http"))
-        allowHost("127.0.0.1:5173", schemes = listOf("http"))
-        allowHost("127.0.0.1:5174", schemes = listOf("http"))
+        val isProduction = !System.getenv("DATABASE_URL").isNullOrBlank() ||
+            System.getenv("FORCE_HTTPS")?.equals("true", ignoreCase = true) == true
 
-        // Origini di produzione configurate via env var (es. "https://mio-sito.onrender.com,mio-sito.vercel.app")
+        // Origini locali abilitate solo fuori produzione (o se esplicitamente richiesto)
+        if (!isProduction) {
+            allowHost("localhost:5173", schemes = listOf("http"))
+            allowHost("localhost:5174", schemes = listOf("http"))
+            allowHost("127.0.0.1:5173", schemes = listOf("http"))
+            allowHost("127.0.0.1:5174", schemes = listOf("http"))
+        }
+
+        // Origini di produzione esatte da env var (es. "https://personal-assistant-web.onrender.com")
         val configuredOrigins = System.getenv("CORS_ALLOWED_ORIGINS")
             ?.split(",")
             ?.map { it.trim() }
@@ -33,7 +38,7 @@ fun Application.configureCORS() {
             }
         }
 
-        // Consente sottodomini *.onrender.com in produzione quando abilitato (comodo col Blueprint render.yaml)
+        // Fallback opzionale (disattivo di default) per preview *.onrender.com
         if (System.getenv("ALLOW_RENDER_ORIGINS")?.equals("true", ignoreCase = true) == true) {
             allowOrigins { origin ->
                 origin.startsWith("https://") && origin.endsWith(".onrender.com")
@@ -50,6 +55,5 @@ fun Application.configureCORS() {
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.Accept)
-        allowHeader("MyCustomHeader")
     }
 }

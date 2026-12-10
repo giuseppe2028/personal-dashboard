@@ -5,6 +5,7 @@ import config.JwtConfig
 import config.configureAuth
 import config.configureCORS
 import config.configureLogging
+import config.configureSecurity
 import config.configureStatusPages
 import controller.authProtectedRoutes
 import controller.authPublicRoutes
@@ -20,6 +21,7 @@ import io.ktor.server.plugins.di.dependencies
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import repository.UserRepository
 import service.AuthService
 import service.BalanceService
 import service.CashFlowService
@@ -31,9 +33,11 @@ fun Application.module() {
     configureDependencies()
     configureLogging()
     configureStatusPages()
+    configureSecurity()
     configureCORS()
 
     val jwtConfig: JwtConfig by dependencies
+    val userRepository: UserRepository by dependencies
     val authService: AuthService by dependencies
     val ingredientService: IngredientService by dependencies
     val mealService: MealService by dependencies
@@ -41,7 +45,7 @@ fun Application.module() {
     val cashFlowService: CashFlowService by dependencies
     val balanceService: BalanceService by dependencies
 
-    configureAuth(jwtConfig)
+    configureAuth(jwtConfig, userRepository)
 
     routing {
         // Uniche rotte pubbliche: healthcheck + login/setup iniziale
@@ -50,7 +54,7 @@ fun Application.module() {
         }
         authPublicRoutes(authService)
 
-        // Tutte le API applicative richiedono JWT Bearer valido
+        // Tutte le API applicative richiedono JWT Bearer valido e non revocato
         authenticate(JWT_AUTH_NAME) {
             authProtectedRoutes(authService)
             ingredientRoutes(ingredientService)

@@ -21,11 +21,16 @@ class UserRepository {
         UserEntity.findById(id)
     }
 
+    fun getTokenVersion(id: Int): Int? = transaction {
+        UserEntity.findById(id)?.tokenVersion
+    }
+
     fun create(username: String, passwordHash: String, displayName: String): UserEntity = transaction {
         UserEntity.new {
             this.username = username.trim().lowercase()
             this.passwordHash = passwordHash
             this.displayName = displayName.trim()
+            this.tokenVersion = 1
             this.createdAt = System.currentTimeMillis()
         }
     }
@@ -42,13 +47,27 @@ class UserRepository {
             this.username = username.trim().lowercase()
             this.passwordHash = passwordHash
             this.displayName = displayName.trim()
+            this.tokenVersion = 1
             this.createdAt = System.currentTimeMillis()
         }
     }
 
-    fun updatePasswordHash(id: Int, newPasswordHash: String): Boolean = transaction {
-        val user = UserEntity.findById(id) ?: return@transaction false
+    /**
+     * Incrementa tokenVersion per revocare istantaneamente tutti i JWT emessi in precedenza.
+     */
+    fun incrementTokenVersion(id: Int): Int? = transaction {
+        val user = UserEntity.findById(id) ?: return@transaction null
+        user.tokenVersion += 1
+        user.tokenVersion
+    }
+
+    /**
+     * Aggiorna la password e incrementa tokenVersion per invalidare tutte le vecchie sessioni.
+     */
+    fun updatePasswordAndRevokeTokens(id: Int, newPasswordHash: String): UserEntity? = transaction {
+        val user = UserEntity.findById(id) ?: return@transaction null
         user.passwordHash = newPasswordHash
-        true
+        user.tokenVersion += 1
+        user
     }
 }

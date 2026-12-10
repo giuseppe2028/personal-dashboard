@@ -6,6 +6,7 @@ import connector.GeminiConnector
 import dto.ChatMessage
 import enums.CategoriaSpesaEnum
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -66,7 +67,15 @@ class CashFlowAiService(
     }
 
     private suspend fun classifyChunk(descriptions: List<String>): Map<String, CategoriaSpesaEnum> {
-        val userPayload = descriptions.joinToString(separator = "\n") { "- $it" }
+        // Sanitizza le descrizioni per prevenire prompt injection (niente newline/control chars, formato JSON rigido)
+        val sanitizedToOriginal = linkedMapOf<String, MutableList<String>>()
+        descriptions.forEach { orig ->
+            val safe = sanitizeForPrompt(orig)
+            sanitizedToOriginal.getOrPut(safe) { mutableListOf() }.add(orig)
+        }
+
+        val safeList = sanitizedToOriginal.keys.toList()
+        val userPayload = json.encodeToString(safeList)
 
         val messages = listOf(
             ChatMessage(role = "system", content = CASH_FLOW_GEMINI_MESSAGE),
@@ -80,7 +89,20 @@ class CashFlowAiService(
 
         logger.debug("Raw AI classification response: {}", rawContent)
 
-        return parseResponse(rawContent, descriptions)
+        val classifiedSafe = parseResponse(rawContent, safeList)
+        val result = mutableMapOf<String, CategoriaSpesaEnum>()
+        sanitizedToOriginal.forEach { (safe, originals) ->
+            val cat = classifiedSafe[safe] ?: CategoriaSpesaEnum.ALTRO
+            originals.forEach { orig -> result[orig] = cat }
+        }
+        return result
+    }
+
+    private fun sanitizeForPrompt(raw: String): String {
+        return raw
+            .replace(Regex("[\\r\\n\\t\\p{Cntrl}]+"), " ")
+            .trim()
+            .take(100)
     }
 
     internal fun parseResponse(

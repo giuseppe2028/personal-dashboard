@@ -51,9 +51,22 @@ fun Application.configureDependencies() {
         ?.trim()
         ?.takeIf { it.isNotBlank() }
 
-    val jwtSecret = configuredJwtSecret ?: run {
-        logger.warn("JWT_SECRET is not set! Falling back to local development secret.")
-        DEV_FALLBACK_JWT_SECRET
+    val isProduction = !System.getenv("DATABASE_URL").isNullOrBlank() ||
+        System.getenv("FORCE_HTTPS")?.equals("true", ignoreCase = true) == true
+
+    val jwtSecret = when {
+        isProduction && (
+            configuredJwtSecret == null ||
+                configuredJwtSecret.length < 32 ||
+                configuredJwtSecret == DEV_FALLBACK_JWT_SECRET
+            ) -> {
+            error("SECURITY ERROR: JWT_SECRET must be configured with at least 32 random characters in production!")
+        }
+        configuredJwtSecret != null -> configuredJwtSecret
+        else -> {
+            logger.warn("JWT_SECRET is not set! Falling back to local development secret.")
+            DEV_FALLBACK_JWT_SECRET
+        }
     }
 
     val jwtConfig = JwtConfig(

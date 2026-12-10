@@ -11,5 +11,6 @@ class UserEntity(id: EntityID<Int>) : IntEntity(id) {
     var username by UserTable.username
     var passwordHash by UserTable.passwordHash
     var displayName by UserTable.displayName
+    var tokenVersion by UserTable.tokenVersion
     var createdAt by UserTable.createdAt
 }
