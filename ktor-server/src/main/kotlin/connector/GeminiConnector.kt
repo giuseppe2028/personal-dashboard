@@ -87,6 +87,12 @@ class GeminiConnector(private val aiConfig: AiConfig) {
             val responseBody = response.bodyAsText()
 
             if (response.status.value !in 200..299) {
+                logger.error(
+                    "OpenRouter error HTTP {} model={} body={}",
+                    response.status.value,
+                    aiConfig.model,
+                    responseBody.take(500)
+                )
                 throw ExternalServiceError(
                     "OpenRouter returned HTTP ${response.status.value}"
                 )

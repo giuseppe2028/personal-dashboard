@@ -16,7 +16,7 @@ services:
       - key: JWT_SECRET
         generateValue: true # Segreto crittografico casuale generato da Render
       - key: AI_MODEL
-        value: google/gemini-2.5-flash
+        value: google/gemini-3.5-flash-lite
       - key: FORCE_HTTPS
         value: "true"
       - key: CORS_ALLOWED_ORIGINS
