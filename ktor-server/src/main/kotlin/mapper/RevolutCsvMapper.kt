@@ -140,12 +140,12 @@ object RevolutCsvMapper {
 
     /**
      * Determina il tipo di movimento in base al tipo Revolut e all'importo.
-     * Le ricariche del conto (es. Apple Pay / carta da altro conto) sono TRASFERIMENTO
-     * per non falsare il totale delle entrate (redditi/rimborsi).
+     * Le ricariche del conto (es. Apple Pay) con importo positivo vengono classificate come ENTRATA.
      */
     fun determineTipo(tx: RevolutTransactionDto): TipoMovimentoEnum {
         return when {
-            tx.tipo.equals("Ricarica", ignoreCase = true)      -> TipoMovimentoEnum.TRASFERIMENTO
+            tx.tipo.equals("Ricarica", ignoreCase = true)      ->
+                if (tx.importo >= 0) TipoMovimentoEnum.ENTRATA else TipoMovimentoEnum.USCITA
             tx.tipo.equals("Trasferimento", ignoreCase = true) -> TipoMovimentoEnum.TRASFERIMENTO
             tx.importo > 0                                     -> TipoMovimentoEnum.ENTRATA
             tx.importo < 0                                     -> TipoMovimentoEnum.USCITA

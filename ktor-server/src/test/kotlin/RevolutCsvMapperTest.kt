@@ -49,7 +49,7 @@ class RevolutCsvMapperTest {
     }
 
     @Test
-    fun `determineTipo maps Ricarica to TRASFERIMENTO, positive Pagamento to ENTRATA, negative to USCITA`() {
+    fun `determineTipo maps Ricarica and positive Pagamento to ENTRATA, negative to USCITA`() {
         val parsed = CsvParser.parse(sampleRevolutCsv.toByteArray())
         val mapped = RevolutCsvMapper.map(parsed.rows)
 
@@ -57,7 +57,7 @@ class RevolutCsvMapperTest {
         val rimborso = mapped.first { it.esercente.contains("FRANCESCO MORANA") }
         val spesa = mapped.first { it.esercente == "Conad" }
 
-        assertEquals(TipoMovimentoEnum.TRASFERIMENTO, RevolutCsvMapper.determineTipo(ricarica))
+        assertEquals(TipoMovimentoEnum.ENTRATA, RevolutCsvMapper.determineTipo(ricarica))
         assertEquals(TipoMovimentoEnum.ENTRATA, RevolutCsvMapper.determineTipo(rimborso))
         assertEquals(TipoMovimentoEnum.USCITA, RevolutCsvMapper.determineTipo(spesa))
     }

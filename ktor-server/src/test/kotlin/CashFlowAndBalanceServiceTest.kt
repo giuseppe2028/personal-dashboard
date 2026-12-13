@@ -113,17 +113,17 @@ class CashFlowAndBalanceServiceTest {
     }
 
     @Test
-    fun `summary separates TRASFERIMENTO from ENTRATA and aggregates categories and months`() = runBlocking {
+    fun `summary counts Ricarica as ENTRATA and aggregates categories and months`() = runBlocking {
         cashFlowService.processCsv(revolutCsv.toByteArray(), ContoEnum.REVOLUT)
 
         val summary = cashFlowService.getSummary(anno = 2026, mese = 10)
-        // Entrate: 4.00 (Francesco) + 4.00 (Alessia) = 8.00 (NOT the 100.00 Apple Pay top-ups!)
-        assertEquals(8.0, summary.totaleEntrate)
+        // Entrate: 4.00 (Francesco) + 4.00 (Alessia) + 50.00 + 50.00 (Ricariche Apple Pay) = 108.00
+        assertEquals(108.0, summary.totaleEntrate)
         // Uscite: 9.99 + 24.76 + 5.48 = 40.23
         assertEquals(40.23, summary.totaleUscite)
-        // Trasferimenti: 50.00 + 50.00 = 100.00
-        assertEquals(100.0, summary.totaleTrasferimenti)
-        assertEquals(-32.23, summary.saldoNetto)
+        // Trasferimenti: 0.00
+        assertEquals(0.0, summary.totaleTrasferimenti)
+        assertEquals(67.77, summary.saldoNetto)
         assertEquals(7L, summary.count)
         assertEquals(1, summary.perMese.size)
         assertEquals(2026, summary.perMese[0].anno)
