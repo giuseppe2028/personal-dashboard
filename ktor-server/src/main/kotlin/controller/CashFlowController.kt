@@ -14,9 +14,25 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.slf4j.LoggerFactory
 import service.CashFlowService
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 private val logger = LoggerFactory.getLogger("controller.CashFlowController")
 private const val MAX_CSV_BYTES = 5 * 1024 * 1024 // 5 MB max
+
+private fun readBytesLimited(stream: InputStream, maxBytes: Int): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+        val read = stream.read(buffer)
+        if (read == -1) break
+        total += read
+        if (total > maxBytes) return null
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
+}
 
 fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
     route("/api/cashflow") {
@@ -179,6 +195,7 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
 
             var contoRicevuto: String? = null
             var fileContent: ByteArray? = null
+            var fileTooLarge = false
 
             multipart.forEachPart { part ->
                 try {
@@ -190,7 +207,14 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
                         }
                         is PartData.FileItem -> {
                             if (part.name == "file") {
-                                fileContent = part.streamProvider().readBytes()
+                                val limited = part.streamProvider().use { input ->
+                                    readBytesLimited(input, MAX_CSV_BYTES)
+                                }
+                                if (limited == null) {
+                                    fileTooLarge = true
+                                } else {
+                                    fileContent = limited
+                                }
                             }
                         }
                         else -> {}
@@ -198,6 +222,15 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
                 } finally {
                     part.dispose()
                 }
+            }
+
+            if (fileTooLarge) {
+                logger.warn("CSV upload rejected: stream exceeded {} bytes", MAX_CSV_BYTES)
+                call.respond(
+                    HttpStatusCode.PayloadTooLarge,
+                    mapOf("error" to "Il file CSV supera il limite massimo di 5 MB")
+                )
+                return@post
             }
 
             val contoStr = contoRicevuto?.trim()

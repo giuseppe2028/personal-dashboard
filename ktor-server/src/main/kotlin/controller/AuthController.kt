@@ -1,6 +1,7 @@
 package controller
 
 import Exception.UnauthorizedException
+import config.extractClientIp
 import dto.ChangePasswordRequestDto
 import dto.LoginRequestDto
 import dto.SetupRequestDto
@@ -33,12 +34,7 @@ fun Route.authPublicRoutes(authService: AuthService) {
 
         post("/login") {
             val req = call.receive<LoginRequestDto>()
-            val forwardedFor = call.request.headers["X-Forwarded-For"]
-                ?.split(",")
-                ?.firstOrNull()
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-            val clientKey = forwardedFor ?: call.request.origin.remoteHost
+            val clientKey = extractClientIp(call)
             val result = authService.login(req, clientKey)
             call.respond(HttpStatusCode.OK, result)
         }

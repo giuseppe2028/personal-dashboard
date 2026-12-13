@@ -240,6 +240,9 @@ function CsvUploadModal({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!file) return toast("Seleziona un file CSV prima di procedere", "err");
+    if (file.size > 5 * 1024 * 1024) {
+      return toast("Il file CSV supera il limite massimo di 5 MB", "err");
+    }
     setBusy(true);
     try {
       const res = await api.uploadCashFlowCsv(conto, file);

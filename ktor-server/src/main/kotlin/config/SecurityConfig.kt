@@ -4,6 +4,7 @@ import Exception.TooManyRequestsException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.origin
@@ -15,6 +16,31 @@ import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 
 private val securityLogger = LoggerFactory.getLogger("config.Security")
+
+/**
+ * Estrae l'IP reale del client in modo resistente allo spoofing di `X-Forwarded-For`:
+ * - Preferisce gli header impostati dal reverse proxy/edge (CF-Connecting-IP, True-Client-IP, X-Real-IP).
+ * - In `X-Forwarded-For` legge l'ULTIMO elemento (aggiunto dal proxy fidato come Render),
+ *   NON il primo che può essere falsificato dal client.
+ */
+fun extractClientIp(call: ApplicationCall): String {
+    val cfIp = call.request.headers["CF-Connecting-IP"]?.trim()?.takeIf { it.isNotBlank() }
+    if (cfIp != null) return cfIp
+
+    val trueClientIp = call.request.headers["True-Client-IP"]?.trim()?.takeIf { it.isNotBlank() }
+    if (trueClientIp != null) return trueClientIp
+
+    val realIp = call.request.headers["X-Real-IP"]?.trim()?.takeIf { it.isNotBlank() }
+    if (realIp != null) return realIp
+
+    val forwardedLast = call.request.headers["X-Forwarded-For"]
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.lastOrNull { it.isNotBlank() }
+    if (forwardedLast != null) return forwardedLast
+
+    return call.request.origin.remoteHost
+}
 
 /**
  * Rate limiter in-memory sliding-window con cap massimo di chiavi per prevenire memory exhaustion (DoS).
@@ -55,7 +81,6 @@ class SlidingWindowRateLimiter(
                 }
             }
         }
-        // Eviction di emergenza se ancora sopra soglia (attacco IP spoofing distribuito)
         if (buckets.size > maxTrackedKeys) {
             buckets.clear()
         }
@@ -91,7 +116,6 @@ val SecurityHardeningPlugin = createApplicationPlugin(
         call.response.header("Cross-Origin-Resource-Policy", "cross-origin")
         call.response.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
 
-        // Impedisce caching su disco/proxy di dati finanziari e personali
         if (path != "/health") {
             call.response.header(HttpHeaders.CacheControl, "no-store, no-cache, must-revalidate, private")
             call.response.header(HttpHeaders.Pragma, "no-cache")
@@ -110,7 +134,7 @@ val SecurityHardeningPlugin = createApplicationPlugin(
             }
         }
 
-        // 3. Limite dimensione Content-Length (anti-DoS / memory exhaustion su container 512 MB)
+        // 3. Limite dimensione Content-Length (prima difesa; lo streaming CSV ha anche cap rigido in lettura)
         val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
         if (contentLength != null) {
             val maxBytes = if (path == "/api/cashflow/upload") 5L * 1024 * 1024 else 256L * 1024
@@ -124,15 +148,9 @@ val SecurityHardeningPlugin = createApplicationPlugin(
             }
         }
 
-        // 4. Rate limiting multi-livello per IP
+        // 4. Rate limiting multi-livello per IP (resistente a spoofing X-Forwarded-For)
         if (enableRateLimiting && path != "/health") {
-            val clientIp = call.request.headers["X-Forwarded-For"]
-                ?.split(",")
-                ?.firstOrNull()
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?: call.request.origin.remoteHost
-
+            val clientIp = extractClientIp(call)
             val method = call.request.httpMethod.value
             val (allowed, retryAfter) = when {
                 path == "/api/auth/login" || path == "/api/auth/setup" -> authLimiter.allow("auth:$clientIp")

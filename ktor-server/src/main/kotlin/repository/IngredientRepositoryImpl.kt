@@ -1,6 +1,9 @@
 package repository
 
+import Exception.ValidationException
 import data.IngredientTable
+import data.MealIngredientTable
+import data.ShoppingIngredientTable
 import dto.GeneratedIngredient
 import dto.IngredientDto
 import dto.UpdateIngredientDto
@@ -9,6 +12,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 class IngredientRepositoryImpl: IngredientRepository {
@@ -69,6 +73,11 @@ class IngredientRepositoryImpl: IngredientRepository {
     }
 
     override fun delete(id: Int) = transaction {
+        val usedInMeals = MealIngredientTable.selectAll().where { MealIngredientTable.ingredient eq id }.count()
+        val usedInShopping = ShoppingIngredientTable.selectAll().where { ShoppingIngredientTable.ingredient eq id }.count()
+        if (usedInMeals > 0L || usedInShopping > 0L) {
+            throw ValidationException("Impossibile eliminare l'ingrediente: è utilizzato in una ricetta o lista della spesa")
+        }
         IngredientTable.deleteWhere { IngredientTable.id eq id }
     }
 

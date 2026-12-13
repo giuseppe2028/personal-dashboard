@@ -5,6 +5,7 @@ import config.AiConfig
 import dto.ChatMessage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.post
 import io.ktor.client.request.header
@@ -50,6 +51,11 @@ class GeminiConnector(private val aiConfig: AiConfig) {
     }
 
     private val client = HttpClient(CIO) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 45_000
+            connectTimeoutMillis = 10_000
+            socketTimeoutMillis = 45_000
+        }
         install(ContentNegotiation) {
             json(json)
         }

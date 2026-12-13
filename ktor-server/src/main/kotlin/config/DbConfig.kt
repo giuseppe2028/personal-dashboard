@@ -47,6 +47,11 @@ object DatabaseFactory {
             SchemaUtils.create(CashFlowTable)
             SchemaUtils.create(BalanceTable)
             SchemaUtils.create(UserTable)
+
+            // Migrazione sicura per DB preesistenti creati prima dell'aggiunta di token_version
+            runCatching {
+                exec("ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 1")
+            }
         }
 
         return database

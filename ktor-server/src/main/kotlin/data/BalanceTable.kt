@@ -14,4 +14,8 @@ object BalanceTable : IntIdTable("balance") {
     val note = varchar("note", AppConst.MAX_VARCHAR_LENGTH).nullable()
     val anno = integer("anno")
     val mese = integer("mese")
+
+    init {
+        uniqueIndex("uq_balance_slot", conto, categoria, anno, mese)
+    }
 }

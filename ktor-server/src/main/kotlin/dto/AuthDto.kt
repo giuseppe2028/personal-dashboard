@@ -19,7 +19,8 @@ data class AuthStatusDto(
 data class SetupRequestDto(
     val username: String,
     val password: String,
-    val displayName: String = ""
+    val displayName: String = "",
+    val setupToken: String? = null
 )
 
 @Serializable

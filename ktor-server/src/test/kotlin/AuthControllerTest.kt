@@ -50,6 +50,7 @@ class AuthControllerTest {
 
     private fun testApp(
         forceHttps: Boolean = false,
+        requiredSetupToken: String? = null,
         block: suspend ApplicationTestBuilder.() -> Unit
     ) = testApplication {
         application {
@@ -60,7 +61,12 @@ class AuthControllerTest {
             val userRepository = UserRepository()
             configureAuth(testJwtConfig, userRepository)
 
-            val authService = AuthService(userRepository, testJwtConfig, bcryptRounds = 4)
+            val authService = AuthService(
+                userRepository = userRepository,
+                jwtConfig = testJwtConfig,
+                bcryptRounds = 4,
+                requiredSetupToken = requiredSetupToken
+            )
             val cashFlowService = CashFlowServiceImpl(
                 aiClassifier = object : CashFlowClassifier {
                     override suspend fun classify(descriptions: List<String>) = emptyMap<String, enums.CategoriaSpesaEnum>()
@@ -209,5 +215,45 @@ class AuthControllerTest {
             setBody(Json.encodeToString(LoginRequestDto("giuseppe", "NewStrongPass456!")))
         }
         assertEquals(HttpStatusCode.TooManyRequests, throttled.status)
+    }
+
+    @Test
+    fun `spoofed X-Forwarded-For first IP cannot bypass login rate limit`() = testApp {
+        client.post("/api/auth/setup") {
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(SetupRequestDto("giuseppe", "StrongPass123!", "Giuseppe")))
+        }
+
+        // Client falsifica il primo elemento di X-Forwarded-For ad ogni tentativo, ma il proxy appende sempre 203.0.113.10
+        repeat(5) { attempt ->
+            val bad = client.post("/api/auth/login") {
+                header("X-Forwarded-For", "198.51.100.$attempt, 203.0.113.10")
+                contentType(ContentType.Application.Json)
+                setBody(Json.encodeToString(LoginRequestDto("giuseppe", "WrongPassword123!")))
+            }
+            assertEquals(HttpStatusCode.Unauthorized, bad.status)
+        }
+
+        val blocked = client.post("/api/auth/login") {
+            header("X-Forwarded-For", "198.51.100.99, 203.0.113.10")
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(LoginRequestDto("giuseppe", "StrongPass123!")))
+        }
+        assertEquals(HttpStatusCode.TooManyRequests, blocked.status)
+    }
+
+    @Test
+    fun `setupToken blocks unauthorized first-time setup when configured`() = testApp(requiredSetupToken = "secret-bootstrap-999") {
+        val rejected = client.post("/api/auth/setup") {
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(SetupRequestDto("attacker", "StrongPass123!", setupToken = "wrong")))
+        }
+        assertEquals(HttpStatusCode.Forbidden, rejected.status)
+
+        val accepted = client.post("/api/auth/setup") {
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(SetupRequestDto("giuseppe", "StrongPass123!", setupToken = "secret-bootstrap-999")))
+        }
+        assertEquals(HttpStatusCode.Created, accepted.status)
     }
 }

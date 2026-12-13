@@ -16,17 +16,20 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.mindrot.jbcrypt.BCrypt
 import org.slf4j.LoggerFactory
 import repository.UserRepository
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 class AuthService(
     private val userRepository: UserRepository,
     private val jwtConfig: JwtConfig,
-    private val bcryptRounds: Int = DEFAULT_BCRYPT_ROUNDS
+    private val bcryptRounds: Int = DEFAULT_BCRYPT_ROUNDS,
+    private val requiredSetupToken: String? = System.getenv("SETUP_TOKEN")?.trim()?.takeIf { it.isNotBlank() }
 ) {
     companion object {
         const val DEFAULT_BCRYPT_ROUNDS = 12
         const val MIN_PASSWORD_LENGTH = 10
         const val MAX_FAILED_ATTEMPTS = 5
+        const val MAX_FAILED_ATTEMPTS_PER_ACCOUNT = 10
         const val WINDOW_MS = 15L * 60 * 1000 // 15 minuti
         private const val MAX_TRACKED_KEYS = 2_000
         private val USERNAME_REGEX = Regex("^[a-zA-Z0-9._-]{3,32}$")
@@ -37,6 +40,7 @@ class AuthService(
 
     private val logger = LoggerFactory.getLogger(AuthService::class.java)
     private val failedAttempts = ConcurrentHashMap<String, MutableList<Long>>()
+    private val accountFailedAttempts = ConcurrentHashMap<String, MutableList<Long>>()
 
     fun getStatus(): AuthStatusDto {
         val count = userRepository.count()
@@ -71,6 +75,18 @@ class AuthService(
      * Funziona SOLO quando non esiste ancora nessun utente nel DB; poi si blocca per sempre (403).
      */
     fun setupFirstAdmin(request: SetupRequestDto): AuthResponseDto {
+        // Se SETUP_TOKEN è configurato in produzione, blocca qualsiasi tentativo di setup non autorizzato
+        if (requiredSetupToken != null) {
+            val provided = request.setupToken?.trim() ?: ""
+            val ok = MessageDigest.isEqual(
+                requiredSetupToken.toByteArray(Charsets.UTF_8),
+                provided.toByteArray(Charsets.UTF_8)
+            )
+            if (!ok) {
+                throw ForbiddenException("Token di setup mancante o non valido")
+            }
+        }
+
         val normalizedUsername = request.username.trim().lowercase()
         validateUsername(normalizedUsername)
         validatePassword(request.password)
@@ -90,29 +106,36 @@ class AuthService(
     fun login(request: LoginRequestDto, clientKey: String): AuthResponseDto {
         val normalizedUsername = request.username.trim().lowercase()
         val rateKey = "$clientKey|$normalizedUsername"
-        checkRateLimit(rateKey)
+        checkRateLimit(failedAttempts, rateKey, MAX_FAILED_ATTEMPTS)
+        if (normalizedUsername.isNotBlank()) {
+            // Limite anche sul solo username: resiste a brute-force distribuito o IP rotation
+            checkRateLimit(accountFailedAttempts, normalizedUsername, MAX_FAILED_ATTEMPTS_PER_ACCOUNT)
+        }
 
         if (normalizedUsername.isBlank() || request.password.isBlank()) {
-            recordFailure(rateKey)
+            recordFailure(failedAttempts, rateKey)
             throw UnauthorizedException("Credenziali non valide")
         }
 
         val user = userRepository.findByUsername(normalizedUsername)
         if (user == null) {
             runCatching { BCrypt.checkpw(request.password, DUMMY_HASH) }
-            recordFailure(rateKey)
+            recordFailure(failedAttempts, rateKey)
+            recordFailure(accountFailedAttempts, normalizedUsername)
             logger.warn("Login failed: unknown username={} client={}", normalizedUsername, clientKey)
             throw UnauthorizedException("Credenziali non valide")
         }
 
         val valid = runCatching { BCrypt.checkpw(request.password, user.passwordHash) }.getOrDefault(false)
         if (!valid) {
-            recordFailure(rateKey)
+            recordFailure(failedAttempts, rateKey)
+            recordFailure(accountFailedAttempts, normalizedUsername)
             logger.warn("Login failed: invalid password username={} client={}", normalizedUsername, clientKey)
             throw UnauthorizedException("Credenziali non valide")
         }
 
         failedAttempts.remove(rateKey)
+        accountFailedAttempts.remove(normalizedUsername)
         val (userDto, tokenVersion) = transaction { user.toDto() to user.tokenVersion }
         val token = jwtConfig.generateToken(userDto.id, userDto.username, tokenVersion)
         logger.info("Login succeeded username={}", userDto.username)
@@ -184,23 +207,23 @@ class AuthService(
         }
     }
 
-    private fun checkRateLimit(key: String) {
+    private fun checkRateLimit(map: ConcurrentHashMap<String, MutableList<Long>>, key: String, maxAllowed: Int) {
         val now = System.currentTimeMillis()
-        val list = failedAttempts[key] ?: return
+        val list = map[key] ?: return
         synchronized(list) {
             list.removeIf { now - it > WINDOW_MS }
-            if (list.size >= MAX_FAILED_ATTEMPTS) {
+            if (list.size >= maxAllowed) {
                 throw TooManyRequestsException("Troppi tentativi falliti. Riprova tra 15 minuti.")
             }
         }
     }
 
-    private fun recordFailure(key: String) {
+    private fun recordFailure(map: ConcurrentHashMap<String, MutableList<Long>>, key: String) {
         val now = System.currentTimeMillis()
-        if (failedAttempts.size > MAX_TRACKED_KEYS) {
-            failedAttempts.clear()
+        if (map.size > MAX_TRACKED_KEYS) {
+            map.clear()
         }
-        val list = failedAttempts.computeIfAbsent(key) { mutableListOf() }
+        val list = map.computeIfAbsent(key) { mutableListOf() }
         synchronized(list) {
             list.removeIf { now - it > WINDOW_MS }
             list.add(now)
