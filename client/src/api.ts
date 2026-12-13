@@ -418,6 +418,59 @@ export const api = {
     fd.append("file", file);
     return uploadForm<CsvUploadResult>("/api/cashflow/upload", fd, 90000);
   },
+  downloadCashFlowExcel: async (params: CashFlowQueryParams = {}): Promise<string> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 65000);
+    try {
+      const r = await fetch(
+        BASE + `/api/cashflow/export${qs(params as Record<string, string | number | undefined>)}`,
+        {
+          method: "GET",
+          signal: ctrl.signal,
+          credentials: "omit",
+          headers: authHeaders(),
+        }
+      );
+      if (!r.ok) {
+        if (r.status === 401) {
+          setAuthToken(null);
+          unauthorizedHandler?.();
+        }
+        const text = await r.text().catch(() => "");
+        let msg = `Errore ${r.status}`;
+        try {
+          const parsed = JSON.parse(text) as { error?: string };
+          if (parsed?.error) msg = parsed.error;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      const blob = await r.blob();
+      const cd = r.headers.get("Content-Disposition") ?? "";
+      const match = cd.match(/filename="?([^";]+)"?/i);
+      const filename = match?.[1] ?? "finanze.xlsx";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return filename;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        throw new Error("Download scaduto (timeout)");
+      }
+      if (e instanceof TypeError) {
+        throw new Error("Server non raggiungibile");
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
 
   // ── Finanze: Balance / Patrimonio ─────────────────────────────────────────
   balances: (params: BalanceQueryParams = {}) =>

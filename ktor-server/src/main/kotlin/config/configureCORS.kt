@@ -55,5 +55,6 @@ fun Application.configureCORS() {
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.Accept)
+        exposeHeader(HttpHeaders.ContentDisposition)
     }
 }

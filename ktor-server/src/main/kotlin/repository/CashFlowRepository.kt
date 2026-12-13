@@ -110,6 +110,51 @@ class CashFlowRepository {
         )
     }
 
+    fun findAllFiltered(
+        contoParam: ContoEnum? = null,
+        tipoParam: TipoMovimentoEnum? = null,
+        annoParam: Int? = null,
+        meseParam: Int? = null,
+        categoriaParam: CategoriaSpesaEnum? = null,
+        searchQuery: String? = null,
+        sortBy: String? = null,
+        sortDir: String? = null,
+        maxRows: Int = 50_000
+    ): List<CashFlowDto> = transaction {
+        val predicate = buildPredicate(
+            contoParam = contoParam,
+            tipoParam = tipoParam,
+            annoParam = annoParam,
+            meseParam = meseParam,
+            categoriaParam = categoriaParam,
+            searchQuery = searchQuery
+        )
+
+        val sortColumn: Expression<*> = when (sortBy?.lowercase()) {
+            "data"                -> CashFlowTable.data
+            "conto"               -> CashFlowTable.conto
+            "esercente"           -> CashFlowTable.esercente
+            "importo"             -> CashFlowTable.importo
+            "importoassoluto",
+            "importo_assoluto"    -> CashFlowTable.importoAssoluto
+            "categoria",
+            "macrocategoria",
+            "macro_categoria"     -> CashFlowTable.macroCategoria
+            "tipo"                -> CashFlowTable.tipo
+            "anno"                -> CashFlowTable.anno
+            "mese"                -> CashFlowTable.mese
+            else                  -> CashFlowTable.data
+        }
+        val order = if (sortDir.equals("asc", ignoreCase = true)) SortOrder.ASC else SortOrder.DESC
+
+        val rows = CashFlowTable.selectAll()
+            .where { predicate }
+            .orderBy(sortColumn to order, CashFlowTable.id to order)
+            .limit(maxRows)
+
+        CashFlowEntity.wrapRows(rows).map { it.toDto() }
+    }
+
     fun insertManual(dto: CreateCashFlowDto): CashFlowDto = transaction {
         val macro = dto.macroCategoria ?: dto.categoriaOriginale
         val entity = CashFlowEntity.new {

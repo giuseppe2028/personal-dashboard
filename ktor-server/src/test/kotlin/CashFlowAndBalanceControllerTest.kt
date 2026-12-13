@@ -18,6 +18,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
@@ -176,6 +177,31 @@ class CashFlowAndBalanceControllerTest {
         val balanceSummaryResp = client.get("/api/balance/summary")
         assertEquals(HttpStatusCode.OK, balanceSummaryResp.status)
         assertContains(balanceSummaryResp.bodyAsText(), "\"totalePatrimonio\":51.79")
+
+        // Verify GET /api/cashflow/export returns a valid multi-sheet .xlsx workbook
+        val exportResp = client.get("/api/cashflow/export?anno=2026&mese=10")
+        assertEquals(HttpStatusCode.OK, exportResp.status)
+        assertContains(exportResp.headers[HttpHeaders.ContentDisposition] ?: "", "finanze_2026_10.xlsx")
+        val xlsxBytes = exportResp.bodyAsBytes()
+        assertEquals('P'.code.toByte(), xlsxBytes[0])
+        assertEquals('K'.code.toByte(), xlsxBytes[1])
+        val entryNames = mutableListOf<String>()
+        var sheet2Xml = ""
+        java.util.zip.ZipInputStream(xlsxBytes.inputStream()).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                entryNames.add(entry.name)
+                if (entry.name == "xl/worksheets/sheet2.xml") {
+                    sheet2Xml = zis.readBytes().toString(Charsets.UTF_8)
+                }
+                entry = zis.nextEntry
+            }
+        }
+        assertContains(entryNames, "xl/worksheets/sheet1.xml")
+        assertContains(entryNames, "xl/worksheets/sheet2.xml")
+        assertContains(entryNames, "xl/worksheets/sheet3.xml")
+        assertContains(sheet2Xml, "Conad")
+        assertContains(sheet2Xml, "iliad")
     }
 
     @Test

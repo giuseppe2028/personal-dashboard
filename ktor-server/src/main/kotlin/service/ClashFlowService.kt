@@ -44,4 +44,15 @@ interface CashFlowService {
         categoria: CategoriaSpesaEnum? = null,
         tipo: TipoMovimentoEnum? = null
     ): CashFlowSummaryDto
+
+    fun exportExcel(
+        conto: ContoEnum? = null,
+        tipo: TipoMovimentoEnum? = null,
+        anno: Int? = null,
+        mese: Int? = null,
+        categoria: CategoriaSpesaEnum? = null,
+        searchQuery: String? = null,
+        sortBy: String? = null,
+        sortDir: String? = null
+    ): ByteArray
 }

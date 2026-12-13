@@ -7,6 +7,7 @@ import {
   Calculator,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileSpreadsheet,
   Filter,
   Hash,
@@ -824,6 +825,7 @@ export default function Finanze() {
   const [cfFormTarget, setCfFormTarget] = useState<CashFlowItem | "new" | null>(null);
   const [balFormTarget, setBalFormTarget] = useState<BalanceItem | "new" | null>(null);
   const [showCalcModal, setShowCalcModal] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Debounce search text
   useEffect(() => {
@@ -992,6 +994,27 @@ export default function Finanze() {
       loadBalances();
     } catch (err) {
       toast((err as Error).message, "err");
+    }
+  }
+
+  async function handleExportExcel() {
+    setExporting(true);
+    try {
+      const filename = await api.downloadCashFlowExcel({
+        anno: section === "patrimonio" ? balAnno : anno,
+        mese: section === "patrimonio" ? "" : mese,
+        conto: section === "patrimonio" ? balConto : conto,
+        tipo: section === "patrimonio" ? "" : tipo,
+        categoria: section === "patrimonio" ? "" : categoria,
+        q: section === "patrimonio" ? "" : q,
+        sortBy,
+        sortDir,
+      });
+      toast(`Esportato ${filename}`);
+    } catch (err) {
+      toast((err as Error).message, "err");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -1295,6 +1318,15 @@ export default function Finanze() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={handleExportExcel}
+            className={`${btn} bg-lemon text-plum hover:brightness-95`}
+          >
+            {exporting ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
+            {exporting ? "Esporto…" : "Esporta Excel"}
+          </button>
           <button
             type="button"
             onClick={() => setShowCsvModal(true)}

@@ -18,6 +18,7 @@ import repository.BalanceRepository
 import repository.CashFlowInsertRow
 import repository.CashFlowRepository
 import util.CsvParser
+import util.FinanceExcelExporter
 
 /**
  * Implementazione del servizio per il cash flow.
@@ -246,6 +247,52 @@ class CashFlowServiceImpl(
             contoParam = conto,
             categoriaParam = categoria,
             tipoParam = tipo
+        )
+    }
+
+    override fun exportExcel(
+        conto: ContoEnum?,
+        tipo: TipoMovimentoEnum?,
+        anno: Int?,
+        mese: Int?,
+        categoria: CategoriaSpesaEnum?,
+        searchQuery: String?,
+        sortBy: String?,
+        sortDir: String?
+    ): ByteArray {
+        logger.info(
+            "Exporting finances to Excel anno={} mese={} conto={} categoria={} tipo={}",
+            anno, mese, conto, categoria, tipo
+        )
+        val transactions = cashFlowRepository.findAllFiltered(
+            contoParam = conto,
+            tipoParam = tipo,
+            annoParam = anno,
+            meseParam = mese,
+            categoriaParam = categoria,
+            searchQuery = searchQuery,
+            sortBy = sortBy,
+            sortDir = sortDir
+        )
+        val summary = cashFlowRepository.getSummary(
+            annoParam = anno,
+            meseParam = mese,
+            contoParam = conto,
+            categoriaParam = categoria,
+            tipoParam = tipo
+        )
+        val balances = balanceRepository.findAll(
+            annoParam = anno,
+            meseParam = mese,
+            contoParam = conto
+        )
+        val balanceSummary = balanceRepository.getSummary(annoFilter = anno)
+
+        return FinanceExcelExporter.generate(
+            transactions = transactions,
+            summary = summary,
+            balances = balances,
+            balanceSummary = balanceSummary
         )
     }
 }

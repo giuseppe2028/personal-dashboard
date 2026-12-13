@@ -169,6 +169,71 @@ fun Route.cashFlowRoutes(cashFlowService: CashFlowService) {
         }
 
         /**
+         * GET /api/cashflow/export
+         * Esporta Riepilogo, CashFlow (filtrato) e Patrimonio in formato Excel nativo (.xlsx).
+         */
+        get("/export") {
+            val anno = call.request.queryParameters["anno"]?.toIntOrNull()
+            val mese = call.request.queryParameters["mese"]?.toIntOrNull()
+            val q = call.request.queryParameters["q"]
+            val sortBy = call.request.queryParameters["sortBy"]
+            val sortDir = call.request.queryParameters["sortDir"]
+
+            val conto = call.request.queryParameters["conto"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { ContoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Conto non valido: '$raw'")
+                    )
+            }
+
+            val tipo = call.request.queryParameters["tipo"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { TipoMovimentoEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Tipo movimento non valido: '$raw'")
+                    )
+            }
+
+            val categoria = call.request.queryParameters["categoria"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { CategoriaSpesaEnum.valueOf(raw.trim().uppercase()) }.getOrNull()
+                    ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to "Categoria spesa non valida: '$raw'")
+                    )
+            }
+
+            val xlsxBytes = cashFlowService.exportExcel(
+                conto = conto,
+                tipo = tipo,
+                anno = anno,
+                mese = mese,
+                categoria = categoria,
+                searchQuery = q,
+                sortBy = sortBy,
+                sortDir = sortDir
+            )
+
+            val suffix = listOfNotNull(
+                anno?.toString(),
+                mese?.toString()?.padStart(2, '0')
+            ).joinToString("_").let { if (it.isNotEmpty()) "_$it" else "" }
+            val filename = "finanze$suffix.xlsx"
+
+            call.response.header(
+                HttpHeaders.ContentDisposition,
+                ContentDisposition.Attachment.withParameter(
+                    ContentDisposition.Parameters.FileName,
+                    filename
+                ).toString()
+            )
+            call.respondBytes(
+                bytes = xlsxBytes,
+                contentType = ContentType.parse("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            )
+        }
+
+        /**
          * GET /api/cashflow/enums
          * Espone tutti i valori configurati per popolare dropdown e filtri lato frontend.
          */
